@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import ToolAffiliateSection from './ToolAffiliateSection';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  getSlotProducts,
+} from '@/lib/tool-affiliates-defaults';
 
 interface AcPreset {
   id: string;
@@ -45,63 +49,14 @@ const DUTY_CYCLES = [
   { value: 1.0, label: '100% Duty', hint: 'Peak Heat / Sun' },
 ] as const;
 
-const SYSTEM_EFFICIENCY = 0.85; // Typical AC inverter usable capacity
-const FAN_ONLY_WATTS = 180; // Typical blower fan draw between compressor cycles
+const SYSTEM_EFFICIENCY = 0.85;
+const FAN_ONLY_WATTS = 180;
 
-function getDynamicAcRecommendations(
-  hasSoftStarter: boolean,
-  isInverterAc: boolean,
-  runtimeHours: number,
-  overnightWhNeeded: number
-) {
-  const items = [];
-
-  if (!hasSoftStarter && !isInverterAc) {
-    items.push({
-      title: 'RV AC Soft Starter (SoftStartRV / Micro-Air EasyStart)',
-      badge: 'Cuts Startup Surge',
-      reason:
-        'Typically reduces locked-rotor startup amps by 50%–65%, allowing a 2,000W–3,000W inverter or power station to start a 13,500–15,000 BTU roof AC without tripping.',
-      url: 'https://www.amazon.com/s?k=RV+AC+soft+starter+SoftStartRV',
-      cta: 'Check Soft Starter Price',
-    });
-  }
-
-  if (runtimeHours < 2.5 || overnightWhNeeded > 3500) {
-    items.push({
-      title: 'EcoFlow DELTA Pro (3,600Wh Expandable)',
-      badge: 'Best for Extended RV AC',
-      reason:
-        'High 3,600W continuous / 7,200W surge output with a built-in 30A RV outlet and expansion battery support for multi-hour cooling.',
-      url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+Pro+3600Wh',
-      cta: 'Check 3,600Wh Station Price',
-    });
-  } else {
-    items.push({
-      title: 'EcoFlow DELTA 2 Max (2,048Wh)',
-      badge: 'Best 2kWh Boondocking Pick',
-      reason:
-        'Handles short afternoon cool-downs when paired with a soft starter, and expands up to 6kWh if you add extra batteries later.',
-      url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+2+Max',
-      cta: 'Check 2,048Wh Station Price',
-    });
-  }
-
-  if (items.length < 2) {
-    items.push({
-      title: '800W DC-to-DC Alternator Charger',
-      badge: 'Fast Recharge Between Stops',
-      reason:
-        'Refills 1,000Wh in roughly 1.4 hours of driving so your battery bank is ready before you park for the night.',
-      url: 'https://www.amazon.com/s?k=800W+DC+to+DC+alternator+charger+RV',
-      cta: 'Check Alternator Charger Price',
-    });
-  }
-
-  return items;
-}
-
-export default function RvAcPowerCalculator() {
+export default function RvAcPowerCalculator({
+  affiliateConfig = DEFAULT_AFFILIATE_CONFIG,
+}: {
+  affiliateConfig?: any;
+}) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('13500');
   const [runningWatts, setRunningWatts] = useState<string>('1500');
   const [batteryWh, setBatteryWh] = useState<string>('2048');
@@ -124,19 +79,16 @@ export default function RvAcPowerCalculator() {
     const runW = Math.max(100, parseFloat(runningWatts) || 0);
     const capWh = Math.max(0, parseFloat(batteryWh) || 0);
 
-    // Effective average load: compressor running for dutyCycle, blower fan running the rest of the hour
     const avgWatts = runW * dutyCycle + FAN_ONLY_WATTS * (1 - dutyCycle);
     const usableWh = capWh * SYSTEM_EFFICIENCY;
     const runtimeHours = avgWatts > 0 ? usableWh / avgWatts : 0;
 
-    // Estimate startup surge
     const surgeWatts = activePreset.hasBuiltInInverter
       ? Math.round(runW * 1.3)
       : hasSoftStarter
         ? Math.round(runW * 1.3)
         : Math.round(runW * 2.2);
 
-    // Nominal battery Wh required for an 8-hour overnight run at current duty cycle
     const overnightWhNeeded = (avgWatts * 8) / SYSTEM_EFFICIENCY;
 
     return {
@@ -150,16 +102,27 @@ export default function RvAcPowerCalculator() {
     };
   }, [runningWatts, batteryWh, dutyCycle, hasSoftStarter, activePreset]);
 
-  const recommendations = useMemo(
-    () =>
-      getDynamicAcRecommendations(
-        hasSoftStarter,
-        Boolean(activePreset.hasBuiltInInverter),
-        results.runtimeHours,
-        results.overnightWhNeeded
-      ),
-    [hasSoftStarter, activePreset, results.runtimeHours, results.overnightWhNeeded]
-  );
+  const recommendationItems = useMemo(() => {
+    const keys: string[] = [];
+    if (!hasSoftStarter && !activePreset.hasBuiltInInverter) {
+      keys.push('ac-soft-starter');
+    }
+    if (results.runtimeHours < 2.5 || results.overnightWhNeeded > 3500) {
+      keys.push('ac-heavy-station');
+    } else {
+      keys.push('ac-mid-station');
+    }
+    if (keys.length < 2) {
+      keys.push('ac-alt-charger');
+    }
+    return getSlotProducts(affiliateConfig, keys);
+  }, [
+    affiliateConfig,
+    hasSoftStarter,
+    activePreset,
+    results.runtimeHours,
+    results.overnightWhNeeded,
+  ]);
 
   const handleCopySummary = async () => {
     const summary = [
@@ -406,54 +369,12 @@ export default function RvAcPowerCalculator() {
         </div>
       </div>
 
-      {/* DYNAMIC AFFILIATE RECOMMENDATIONS */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-emerald-600 font-bold text-xs uppercase tracking-widest block mb-1">
-              Recommended for Your {activePreset.label} Setup
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Hardware Matched to Your Startup Surge & Runtime
-            </h2>
-          </div>
-          <Link
-            href="/about"
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700"
-          >
-            Affiliate Disclosure
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {recommendations.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200"
-            >
-              <div>
-                <span className="inline-block bg-slate-900 text-emerald-400 font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md mb-3">
-                  {item.badge}
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-5">
-                  {item.reason}
-                </p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold py-3 px-4 rounded-xl text-center text-sm transition-colors shadow-xs"
-              >
-                {item.cta} →
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* DYNAMIC AFFILIATE RECOMMENDATIONS FROM FIRESTORE */}
+      <ToolAffiliateSection
+        eyebrow={`Recommended for Your ${activePreset.label} Setup`}
+        heading="Hardware Matched to Your Startup Surge & Runtime"
+        items={recommendationItems}
+      />
     </div>
   );
 }

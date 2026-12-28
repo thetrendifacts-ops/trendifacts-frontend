@@ -2,6 +2,11 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import ToolAffiliateSection from './ToolAffiliateSection';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  getSlotProducts,
+} from '@/lib/tool-affiliates-defaults';
 
 type CurrentType = 'DC' | 'AC';
 
@@ -149,82 +154,15 @@ const PROFILE_PRESETS: { label: string; ids: string[] }[] = [
   },
 ];
 
-const AC_EFFICIENCY = 0.9; // 90% inverter efficiency on AC loads
-const DC_EFFICIENCY = 0.95; // ~5% wiring/conversion allowance on direct DC loads
-const SOLAR_DERATING = 0.75; // Real-world solar factor matching Tool #3
+const AC_EFFICIENCY = 0.9;
+const DC_EFFICIENCY = 0.95;
+const SOLAR_DERATING = 0.75;
 
-// Swap these URLs with your Amazon Associates (?tag=...) or direct RV/solar brand affiliate links
-function getDynamicRigRecommendations(requiredNominalWh: number, recommendedSolarW: number) {
-  if (requiredNominalWh <= 1500) {
-    return {
-      tierLabel: 'Compact & Weekend Boondocking Setup (Up to 1,500Wh Bank)',
-      items: [
-        {
-          title: 'Anker SOLIX C1000 (1,056Wh)',
-          badge: 'Best All-in-One Starter',
-          reason:
-            'Compact LiFePO4 station that handles 12V fridges, CPAPs, and lights cleanly without hardwiring.',
-          url: 'https://www.amazon.com/s?k=Anker+SOLIX+C1000',
-          cta: 'Check Station Price',
-        },
-        {
-          title: `${Math.max(200, recommendedSolarW)}W Portable Folding Solar Panel`,
-          badge: 'Solar Pair Match',
-          reason: `Sized to help offset your daily load across typical sunny camping days.`,
-          url: `https://www.amazon.com/s?k=${Math.max(200, recommendedSolarW)}W+portable+solar+panel+RV`,
-          cta: 'Check Solar Panel Price',
-        },
-      ],
-    };
-  }
-
-  if (requiredNominalWh <= 3000) {
-    return {
-      tierLabel: 'Multi-Day Off-Grid Setup (1,500Wh – 3,000Wh Bank)',
-      items: [
-        {
-          title: 'EcoFlow DELTA 2 Max (2,048Wh)',
-          badge: 'Best 2kWh Off-Grid Pick',
-          reason:
-            'Balanced capacity for full-time 12V fridges, Starlink, and laptops, with expansion battery support.',
-          url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+2+Max',
-          cta: 'Check 2kWh Station Price',
-        },
-        {
-          title: `${Math.max(200, recommendedSolarW)}W RV Solar Panel Kit`,
-          badge: 'Matched Solar Array',
-          reason: 'Rebuilds daily watt-hours while parked so you can stretch multi-day stays off-grid.',
-          url: `https://www.amazon.com/s?k=${Math.max(200, recommendedSolarW)}W+solar+panel+kit+RV`,
-          cta: 'Check Solar Kit Price',
-        },
-      ],
-    };
-  }
-
-  return {
-    tierLabel: 'Full-Time & Heavy-Load Setup (3,000Wh+ Bank)',
-    items: [
-      {
-        title: 'EcoFlow DELTA Pro (3,600Wh Expandable)',
-        badge: 'Best Heavy-Duty Portable',
-        reason:
-          'Expandable system with 30A RV shore output built for high daily watt-hour budgets and microwave or AC loads.',
-        url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+Pro+3600Wh',
-        cta: 'Check 3,600Wh Station Price',
-      },
-      {
-        title: '800W DC-to-DC Alternator Charger',
-        badge: 'Driving Recharge Upgrade',
-        reason:
-          'Adds roughly 1,000Wh in about 1.4 hours of driving to supplement large solar arrays on cloudy stretches.',
-        url: 'https://www.amazon.com/s?k=800W+DC+to+DC+alternator+charger+RV',
-        cta: 'Check Alternator Charger Price',
-      },
-    ],
-  };
-}
-
-export default function RvPowerUsageCalculator() {
+export default function RvPowerUsageCalculator({
+  affiliateConfig = DEFAULT_AFFILIATE_CONFIG,
+}: {
+  affiliateConfig?: any;
+}) {
   const [appliances, setAppliances] = useState<ApplianceRow[]>(DEFAULT_APPLIANCES);
   const [autonomyDays, setAutonomyDays] = useState<number>(2);
   const [voltage, setVoltage] = useState<number>(12);
@@ -232,7 +170,6 @@ export default function RvPowerUsageCalculator() {
   const [sunHours, setSunHours] = useState<number>(5);
   const [copied, setCopied] = useState(false);
 
-  // Custom appliance form state
   const [customName, setCustomName] = useState('');
   const [customWatts, setCustomWatts] = useState('');
   const [customHours, setCustomHours] = useState('');
@@ -317,7 +254,6 @@ export default function RvPowerUsageCalculator() {
     const requiredNominalWh = dod > 0 ? totalBankDrawWh / dod : 0;
     const requiredAh = voltage > 0 ? requiredNominalWh / voltage : 0;
 
-    // Solar size rounded up to nearest 100W panel increment
     const rawSolarW =
       sunHours > 0 ? dailyTotalWh / (sunHours * SOLAR_DERATING) : 0;
     const recommendedSolarW = rawSolarW > 0 ? Math.ceil(rawSolarW / 100) * 100 : 0;
@@ -345,14 +281,27 @@ export default function RvPowerUsageCalculator() {
     };
   }, [appliances, autonomyDays, voltage, dod, sunHours]);
 
-  const recommendations = useMemo(
-    () =>
-      getDynamicRigRecommendations(
-        results.requiredNominalWh,
-        results.recommendedSolarW
-      ),
-    [results.requiredNominalWh, results.recommendedSolarW]
-  );
+  const { tierLabel, recommendationItems } = useMemo(() => {
+    const isCompact = results.requiredNominalWh <= 1500;
+    const isMid = results.requiredNominalWh <= 3000;
+
+    const label = isCompact
+      ? 'Compact & Weekend Boondocking Setup (Up to 1,500Wh Bank)'
+      : isMid
+        ? 'Multi-Day Off-Grid Setup (1,500Wh – 3,000Wh Bank)'
+        : 'Full-Time & Heavy-Load Setup (3,000Wh+ Bank)';
+
+    const slotKeys = isCompact
+      ? ['usage-compact-station', 'usage-compact-solar']
+      : isMid
+        ? ['usage-mid-station', 'usage-mid-solar']
+        : ['usage-heavy-station', 'usage-heavy-charger'];
+
+    return {
+      tierLabel: label,
+      recommendationItems: getSlotProducts(affiliateConfig, slotKeys),
+    };
+  }, [affiliateConfig, results.requiredNominalWh]);
 
   const handleCopySummary = async () => {
     const topLoads = results.activeItems
@@ -747,54 +696,12 @@ export default function RvPowerUsageCalculator() {
         </div>
       </div>
 
-      {/* DYNAMIC AFFILIATE RECOMMENDATIONS */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-emerald-600 font-bold text-xs uppercase tracking-widest block mb-1">
-              Sized for ~{Math.round(results.dailyTotalWh).toLocaleString()} Wh/Day
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              {recommendations.tierLabel}
-            </h2>
-          </div>
-          <Link
-            href="/about"
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700"
-          >
-            Affiliate Disclosure
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {recommendations.items.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200"
-            >
-              <div>
-                <span className="inline-block bg-slate-900 text-emerald-400 font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md mb-3">
-                  {item.badge}
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-5">
-                  {item.reason}
-                </p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold py-3 px-4 rounded-xl text-center text-sm transition-colors shadow-sm"
-              >
-                {item.cta} →
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* DYNAMIC AFFILIATE RECOMMENDATIONS FROM FIRESTORE */}
+      <ToolAffiliateSection
+        eyebrow={`Sized for ~${Math.round(results.dailyTotalWh).toLocaleString()} Wh/Day`}
+        heading={tierLabel}
+        items={recommendationItems}
+      />
     </div>
   );
 }

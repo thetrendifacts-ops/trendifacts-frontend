@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import RvSolarChargingCalculator from '@/components/RvSolarChargingCalculator';
 import AdSlot from '@/components/AdSlot';
+import { getToolAffiliates } from '@/lib/tool-affiliates-server';
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'RV Solar Panel & Alternator Recharge Calculator | Trendifacts',
@@ -20,7 +23,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RvSolarChargingCalculatorPage() {
+export default async function RvSolarChargingCalculatorPage() {
+  const affiliateConfig = await getToolAffiliates();
+
   const schemaData = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -61,7 +66,7 @@ export default function RvSolarChargingCalculatorPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 mt-8 space-y-12">
-        <RvSolarChargingCalculator />
+        <RvSolarChargingCalculator affiliateConfig={affiliateConfig} />
 
         <div className="border-y border-slate-200 py-6">
           <AdSlot format="horizontal" responsive="true" />
@@ -182,9 +187,9 @@ export default function RvSolarChargingCalculatorPage() {
               </table>
             </div>
             <p className="text-xs text-slate-500 mt-3">
-              Always match DC-to-DC cable gauge, inline source fuses, and chassis ground points to
-              the charger manufacturer's installation manual, and avoid charging LiFePO4
-              batteries below 32°F unless your unit includes low-temperature protection.
+              Match DC-to-DC cable gauge, inline source fuses, and chassis ground points to the
+              charger manufacturer's installation manual, and avoid charging LiFePO4 batteries
+              below 32°F unless your unit includes low-temperature protection.
             </p>
           </section>
 

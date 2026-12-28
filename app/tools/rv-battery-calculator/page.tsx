@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import RvBatteryCalculator from '@/components/RvBatteryCalculator';
 import AdSlot from '@/components/AdSlot';
+import { getToolAffiliates } from '@/lib/tool-affiliates-server';
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'RV Battery Capacity Calculator (Ah & Wh Sizing) | Trendifacts',
@@ -20,7 +23,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RvBatteryCalculatorPage() {
+export default async function RvBatteryCalculatorPage() {
+  const affiliateConfig = await getToolAffiliates();
+
   const schemaData = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -62,15 +67,12 @@ export default function RvBatteryCalculatorPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 mt-8 space-y-12">
-        {/* Interactive Calculator + Dynamic Recommendations */}
-        <RvBatteryCalculator />
+        <RvBatteryCalculator affiliateConfig={affiliateConfig} />
 
-        {/* AdSlot cleanly below the tool */}
         <div className="border-y border-slate-200 py-6">
           <AdSlot format="horizontal" responsive="true" />
         </div>
 
-        {/* Supporting Guide for SEO & Reader Clarity */}
         <article className="bg-white rounded-2xl p-6 sm:p-10 shadow-sm border border-slate-200 space-y-8 text-slate-700 leading-relaxed">
           <section>
             <h2 className="text-2xl font-extrabold text-slate-900 mb-3">

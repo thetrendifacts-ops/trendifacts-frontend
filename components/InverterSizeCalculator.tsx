@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import ToolAffiliateSection from './ToolAffiliateSection';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  getSlotProducts,
+} from '@/lib/tool-affiliates-defaults';
 
 interface LoadPreset {
   label: string;
@@ -23,7 +27,6 @@ const FUSE_SIZES = [30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 225, 250, 300, 
 const VOLTAGE_OPTIONS = [12, 24, 48] as const;
 const LENGTH_PRESETS = [3, 5, 8, 10, 15];
 
-// Copper battery cable reference: 105°C ampacity outside engine spaces & approx. 75°C stranded resistance
 interface CableSpec {
   gauge: string;
   ampacity105: number;
@@ -44,38 +47,14 @@ const CABLE_TABLE: CableSpec[] = [
   { gauge: '4/0 AWG', ampacity105: 445, ohmsPer1000Ft: 0.061 },
 ];
 
-const INVERTER_EFFICIENCY = 0.85; // Conservative full-load sizing assumption
-const ENGINE_DERATE = 0.85; // Typical 15% ampacity reduction inside engine compartments
+const INVERTER_EFFICIENCY = 0.85;
+const ENGINE_DERATE = 0.85;
 
-function getDynamicHardwareRecommendations(
-  inverterW: number,
-  voltage: number,
-  fuseAmps: number,
-  cableLabel: string
-) {
-  const isHighPower = inverterW >= 2000;
-  const items = [
-    {
-      title: `${inverterW.toLocaleString()}W ${voltage}V Pure Sine Wave Inverter`,
-      badge: isHighPower ? 'Heavy-Duty RV Pick' : 'Compact Pure Sine Pick',
-      reason: `Sized for ${voltage}V DC input with pure sine output safe for laptops, chargers, microwaves, and sensitive RV electronics.`,
-      url: `https://www.amazon.com/s?k=${inverterW}W+${voltage}V+pure+sine+wave+inverter+RV`,
-      cta: 'Check Inverter Price',
-    },
-    {
-      title: `${fuseAmps}A Class T Fuse Kit + ${cableLabel} Copper Cables`,
-      badge: 'Matched Safety Hardware',
-      reason:
-        'For LiFePO4 banks with high short-circuit potential, a Class T fuse mounted close to the positive battery post helps protect your DC cables.',
-      url: `https://www.amazon.com/s?k=${fuseAmps}A+Class+T+fuse+kit`,
-      cta: 'Check Fuse & Cable Prices',
-    },
-  ];
-
-  return items;
-}
-
-export default function InverterSizeCalculator() {
+export default function InverterSizeCalculator({
+  affiliateConfig = DEFAULT_AFFILIATE_CONFIG,
+}: {
+  affiliateConfig?: any;
+}) {
   const [continuousWatts, setContinuousWatts] = useState<string>('1500');
   const [surgeWatts, setSurgeWatts] = useState<string>('1950');
   const [voltage, setVoltage] = useState<number>(12);
@@ -98,7 +77,6 @@ export default function InverterSizeCalculator() {
 
     const minContinuousWithHeadroom = Math.ceil(contW * 1.25);
 
-    // Auto-select smallest standard inverter covering 125% continuous & 2x typical surge
     const autoInverterW =
       contW === 0 && surgeW === 0
         ? 0
@@ -115,14 +93,13 @@ export default function InverterSizeCalculator() {
     const actualLoadDcAmps =
       contW > 0 ? contW / (voltage * INVERTER_EFFICIENCY) : 0;
 
-    // 125% continuous fuse rule
     const minFuseAmps = ratedDcAmps * 1.25;
     const fuseAmps =
       minFuseAmps === 0
         ? 0
-        : FUSE_SIZES.find((size) => size >= minFuseAmps) || Math.ceil(minFuseAmps / 50) * 50;
+        : FUSE_SIZES.find((size) => size >= minFuseAmps) ||
+          Math.ceil(minFuseAmps / 50) * 50;
 
-    // Select minimum single cable meeting BOTH fuse ampacity & <= 3% round-trip voltage drop
     let selectedCable: CableSpec | null = null;
     let cableDropV = 0;
     let cableDropPct = 0;
@@ -148,8 +125,7 @@ export default function InverterSizeCalculator() {
 
       if (!selectedCable) {
         needsVoltageUpgrade = voltage === 12;
-        // Check parallel 2x run options (1/0, 2/0, 4/0)
-        const parallelCandidates = CABLE_TABLE.slice(-3); // 1/0, 2/0, 4/0
+        const parallelCandidates = CABLE_TABLE.slice(-3);
         for (const cable of parallelCandidates) {
           const effAmpacity2x =
             (inEngineSpace ? cable.ampacity105 * ENGINE_DERATE : cable.ampacity105) * 2;
@@ -194,15 +170,21 @@ export default function InverterSizeCalculator() {
     };
   }, [continuousWatts, surgeWatts, voltage, oneWayFeet, inEngineSpace, overrideInverterW]);
 
-  const recommendations = useMemo(
+  const recommendationItems = useMemo(
     () =>
-      getDynamicHardwareRecommendations(
-        results.activeInverterW || 2000,
+      getSlotProducts(affiliateConfig, ['inverter-unit', 'inverter-fuse-kit'], {
+        inverterW: (results.activeInverterW || 2000).toLocaleString(),
         voltage,
-        results.fuseAmps || 250,
-        results.cableDisplayLabel
-      ),
-    [results.activeInverterW, voltage, results.fuseAmps, results.cableDisplayLabel]
+        fuseAmps: results.fuseAmps || 250,
+        cable: results.cableDisplayLabel,
+      }),
+    [
+      affiliateConfig,
+      results.activeInverterW,
+      voltage,
+      results.fuseAmps,
+      results.cableDisplayLabel,
+    ]
   );
 
   const handleCopySummary = async () => {
@@ -533,54 +515,12 @@ export default function InverterSizeCalculator() {
         </div>
       </div>
 
-      {/* DYNAMIC HARDWARE RECOMMENDATIONS */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-emerald-600 font-bold text-xs uppercase tracking-widest block mb-1">
-              Matched to Your {results.activeInverterW.toLocaleString()}W @ {voltage}V Setup
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Recommended Inverter & Safety Wiring
-            </h2>
-          </div>
-          <Link
-            href="/about"
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700"
-          >
-            Affiliate Disclosure
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {recommendations.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200"
-            >
-              <div>
-                <span className="inline-block bg-slate-900 text-emerald-400 font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md mb-3">
-                  {item.badge}
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-5">
-                  {item.reason}
-                </p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold py-3 px-4 rounded-xl text-center text-sm transition-colors shadow-sm"
-              >
-                {item.cta} →
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* DYNAMIC HARDWARE RECOMMENDATIONS FROM FIRESTORE */}
+      <ToolAffiliateSection
+        eyebrow={`Matched to Your ${results.activeInverterW.toLocaleString()}W @ ${voltage}V Setup`}
+        heading="Recommended Inverter & Safety Wiring"
+        items={recommendationItems}
+      />
     </div>
   );
 }

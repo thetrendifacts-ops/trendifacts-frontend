@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import InverterSizeCalculator from '@/components/InverterSizeCalculator';
 import AdSlot from '@/components/AdSlot';
+import { getToolAffiliates } from '@/lib/tool-affiliates-server';
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'RV Inverter, Wire Gauge & Fuse Size Calculator | Trendifacts',
@@ -20,7 +23,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function InverterSizeCalculatorPage() {
+export default async function InverterSizeCalculatorPage() {
+  const affiliateConfig = await getToolAffiliates();
+
   const schemaData = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -61,7 +66,7 @@ export default function InverterSizeCalculatorPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 mt-8 space-y-12">
-        <InverterSizeCalculator />
+        <InverterSizeCalculator affiliateConfig={affiliateConfig} />
 
         <div className="border-y border-slate-200 py-6">
           <AdSlot format="horizontal" responsive="true" />
@@ -144,7 +149,7 @@ export default function InverterSizeCalculatorPage() {
             </h2>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>Always use AWG copper, not undersized SAE or CCA:</strong> Automotive SAE
+                <strong>Use AWG copper rather than undersized SAE or CCA:</strong> Automotive SAE
                 sizes and copper-clad aluminum carry less current and run hotter than pure copper AWG
                 cables.
               </li>
@@ -155,7 +160,7 @@ export default function InverterSizeCalculatorPage() {
               </li>
               <li>
                 <strong>Double-check low-voltage cutoff surge:</strong> Some 12V inverters pull
-                higher amps near 10.5V–11V battery cutoff—always cross-check your inverter's
+                higher amps near 10.5V–11V battery cutoff—cross-check your inverter's
                 installation manual before crimping lugs.
               </li>
             </ul>

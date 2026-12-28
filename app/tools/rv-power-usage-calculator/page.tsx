@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import RvPowerUsageCalculator from '@/components/RvPowerUsageCalculator';
 import AdSlot from '@/components/AdSlot';
+import { getToolAffiliates } from '@/lib/tool-affiliates-server';
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'RV Daily Electricity Usage & Load Calculator | Trendifacts',
@@ -20,7 +23,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RvPowerUsageCalculatorPage() {
+export default async function RvPowerUsageCalculatorPage() {
+  const affiliateConfig = await getToolAffiliates();
+
   const schemaData = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -61,7 +66,7 @@ export default function RvPowerUsageCalculatorPage() {
       </header>
 
       <div className="max-w-6xl mx-auto px-4 mt-8 space-y-12">
-        <RvPowerUsageCalculator />
+        <RvPowerUsageCalculator affiliateConfig={affiliateConfig} />
 
         <div className="border-y border-slate-200 py-6">
           <AdSlot format="horizontal" responsive="true" />

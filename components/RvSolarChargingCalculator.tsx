@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import ToolAffiliateSection from './ToolAffiliateSection';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  getSlotProducts,
+} from '@/lib/tool-affiliates-defaults';
 
 type ChargerId = 'socket' | 'dc30' | 'dc50' | 'alt800';
 
@@ -60,70 +64,14 @@ const SUN_HOUR_PRESETS = [
 ];
 const DRIVE_HOUR_PRESETS = [1, 2, 3, 4];
 
-const SOLAR_DERATING_FACTOR = 0.75; // Real-world losses: angle, heat, shading, MPPT conversion
+const SOLAR_DERATING_FACTOR = 0.75;
 const SOCKET_BASELINE_WATTS = 85;
 
-// Replace Amazon search URLs below with your exact Amazon Associates (?tag=...) or direct brand affiliate links
-function getDynamicChargingRecommendations(
-  chargerId: ChargerId,
-  solarWatts: number
-) {
-  const items = [];
-
-  if (chargerId === 'socket' || chargerId === 'alt800') {
-    items.push({
-      title: 'EcoFlow 800W Alternator Charger',
-      badge:
-        chargerId === 'socket' ? 'Up to ~8x Faster Than 12V Socket' : 'Top Portable Station Pick',
-      reason:
-        'Connects directly to your vehicle starter battery/alternator to push up to ~720W net into compatible portable power stations while driving—turning an ~11.8 hr 12V socket top-up into roughly 1.4 hrs per 1,000Wh.',
-      url: 'https://www.amazon.com/s?k=EcoFlow+800W+Alternator+Charger',
-      cta: 'Check 800W Charger Price',
-    });
-  } else if (chargerId === 'dc30') {
-    items.push({
-      title: 'Victron Orion-Tr Smart 12/12-30A DC-to-DC Charger',
-      badge: 'Best 30A Hardwired Charger',
-      reason:
-        'Isolated Bluetooth-monitored DC-to-DC charger engineered to protect smart alternators while safely charging 12V AGM or LiFePO4 house battery banks.',
-      url: 'https://www.amazon.com/s?k=Victron+Orion-Tr+Smart+12+30A+DC+to+DC',
-      cta: 'Check 30A Charger Price',
-    });
-  } else {
-    items.push({
-      title: 'Renogy DCC50S 12V 50A DC-to-DC + MPPT Charger',
-      badge: 'Best 50A Dual Solar + Alternator',
-      reason:
-        'Combines alternator charging and built-in MPPT solar regulation in one unit, simplifying RV and van electrical installs while adding ~1,000Wh in roughly 1.6 hrs of driving.',
-      url: 'https://www.amazon.com/s?k=Renogy+DCC50S+50A+DC+to+DC+MPPT',
-      cta: 'Check 50A Charger Price',
-    });
-  }
-
-  if (solarWatts <= 250) {
-    items.push({
-      title: '200W Portable Folding Solar Panel',
-      badge: 'Matched to Compact Arrays',
-      reason:
-        'Generates roughly 750Wh/day across 5 peak sun hours (at a 0.75 real-world factor)—enough to offset most 12V cooler or CPAP overnight draws.',
-      url: 'https://www.amazon.com/s?k=200W+portable+folding+solar+panel+RV',
-      cta: 'Check 200W Panel Price',
-    });
-  } else {
-    items.push({
-      title: '400W Portable / Rigid RV Solar Panel Kit',
-      badge: 'Matched to High-Demand Setups',
-      reason:
-        'Yields about 1,500Wh/day over 5 peak sun hours (0.75 factor), giving boondockers steady daytime recovery for 12V fridges, Starlink, and multi-day power banks.',
-      url: 'https://www.amazon.com/s?k=400W+solar+panel+kit+RV+camping',
-      cta: 'Check 400W Solar Kit Price',
-    });
-  }
-
-  return items;
-}
-
-export default function RvSolarChargingCalculator() {
+export default function RvSolarChargingCalculator({
+  affiliateConfig = DEFAULT_AFFILIATE_CONFIG,
+}: {
+  affiliateConfig?: any;
+}) {
   const [batteryWh, setBatteryWh] = useState<string>('2048');
   const [rechargePct, setRechargePct] = useState<number>(50);
   const [solarWatts, setSolarWatts] = useState<string>('400');
@@ -195,10 +143,17 @@ export default function RvSolarChargingCalculator() {
     };
   }, [batteryWh, rechargePct, solarWatts, sunHours, driveHours, activeCharger]);
 
-  const recommendations = useMemo(
-    () => getDynamicChargingRecommendations(chargerId, results.panelW),
-    [chargerId, results.panelW]
-  );
+  const recommendationItems = useMemo(() => {
+    const slotKeys = [
+      chargerId === 'socket' || chargerId === 'alt800'
+        ? 'charging-alt800'
+        : chargerId === 'dc30'
+          ? 'charging-dc30'
+          : 'charging-dc50',
+      results.panelW <= 250 ? 'charging-solar-compact' : 'charging-solar-large',
+    ];
+    return getSlotProducts(affiliateConfig, slotKeys);
+  }, [affiliateConfig, chargerId, results.panelW]);
 
   const handleCopySummary = async () => {
     const solarLine =
@@ -257,7 +212,7 @@ export default function RvSolarChargingCalculator() {
                 </button>
               ))}
             </div>
-            <div className="text-xs font-extrabold text-slate-700 bg-emerald-100 text-emerald-900 px-3 py-1.5 rounded-full">
+            <div className="text-xs font-extrabold bg-emerald-100 text-emerald-900 px-3 py-1.5 rounded-full">
               Target to Add: {results.neededWh.toLocaleString()} Wh
             </div>
           </div>
@@ -604,54 +559,12 @@ export default function RvSolarChargingCalculator() {
         </div>
       </div>
 
-      {/* DYNAMIC AFFILIATE RECOMMENDATIONS */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-emerald-600 font-bold text-xs uppercase tracking-widest block mb-1">
-              Matched to Your {results.panelW}W Solar + {activeCharger.shortLabel} Plan
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Recommended Charging Hardware
-            </h2>
-          </div>
-          <Link
-            href="/about"
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700"
-          >
-            Affiliate Disclosure
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {recommendations.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200"
-            >
-              <div>
-                <span className="inline-block bg-slate-900 text-emerald-400 font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md mb-3">
-                  {item.badge}
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-5">
-                  {item.reason}
-                </p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold py-3 px-4 rounded-xl text-center text-sm transition-colors shadow-sm"
-              >
-                {item.cta} →
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* DYNAMIC AFFILIATE RECOMMENDATIONS FROM FIRESTORE */}
+      <ToolAffiliateSection
+        eyebrow={`Matched to Your ${results.panelW}W Solar + ${activeCharger.shortLabel} Plan`}
+        heading="Recommended Charging Hardware"
+        items={recommendationItems}
+      />
     </div>
   );
 }

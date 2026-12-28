@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import ToolAffiliateSection from './ToolAffiliateSection';
+import {
+  DEFAULT_AFFILIATE_CONFIG,
+  getSlotProducts,
+} from '@/lib/tool-affiliates-defaults';
 
 interface Preset {
   label: string;
@@ -25,76 +29,13 @@ const DOD_OPTIONS = [
   { value: 0.9, label: '90%', hint: 'LiFePO4 (Max Usable)' },
 ] as const;
 
-const CONVERSION_EFFICIENCY = 0.9; // 90% conversion efficiency
+const CONVERSION_EFFICIENCY = 0.9;
 
-// Swap these URLs with your Amazon Associates (?tag=...) or direct RV/solar brand links
-function getDynamicRecommendations(requiredNominalWh: number, voltage: number) {
-  if (requiredNominalWh <= 1200) {
-    return {
-      tierLabel: 'Compact & Weekend Boondocking Tier (Up to 1,200Wh)',
-      items: [
-        {
-          title: `100Ah ${voltage}V LiFePO4 Deep Cycle Battery`,
-          badge: 'Best DIY RV Bank',
-          reason: `Delivers ~${Math.round(100 * voltage * 0.8).toLocaleString()}Wh usable energy at 80% DoD with 4,000+ cycles.`,
-          url: `https://www.amazon.com/s?k=100Ah+${voltage}V+LiFePO4+battery`,
-          cta: 'Check Battery Price',
-        },
-        {
-          title: 'Anker SOLIX C1000 (1,056Wh)',
-          badge: 'Best Plug-and-Play Station',
-          reason: 'All-in-one LiFePO4 power station with built-in inverter and fast solar/AC recharge—no wiring required.',
-          url: 'https://www.amazon.com/s?k=Anker+SOLIX+C1000',
-          cta: 'Check Station Price',
-        },
-      ],
-    };
-  }
-
-  if (requiredNominalWh <= 2500) {
-    return {
-      tierLabel: 'Multi-Day Off-Grid Tier (1,200Wh – 2,500Wh)',
-      items: [
-        {
-          title: `200Ah ${voltage}V LiFePO4 Battery Bank`,
-          badge: 'Best Hardwired RV Setup',
-          reason: `Provides ~${Math.round(200 * voltage * 0.8).toLocaleString()}Wh usable capacity for 12V fridges, CPAPs, and Starlink.`,
-          url: `https://www.amazon.com/s?k=200Ah+${voltage}V+LiFePO4+battery`,
-          cta: 'Check Battery Price',
-        },
-        {
-          title: 'EcoFlow DELTA 2 Max (2,048Wh)',
-          badge: 'Best Portable 2kWh Pick',
-          reason: 'Expandable LiFePO4 station that pairs cleanly with an 800W alternator charger for rapid driving recharge.',
-          url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+2+Max',
-          cta: 'Check Station Price',
-        },
-      ],
-    };
-  }
-
-  return {
-    tierLabel: 'Heavy-Duty & RV AC Tier (2,500Wh+)',
-    items: [
-      {
-        title: 'EcoFlow DELTA Pro (3,600Wh Expandable)',
-        badge: 'Best High-Output Portable',
-        reason: 'Built for heavy RV loads, high surge appliances, and 30A RV shore-power plug-in.',
-        url: 'https://www.amazon.com/s?k=EcoFlow+DELTA+Pro+3600Wh',
-        cta: 'Check Station Price',
-      },
-      {
-        title: '800W DC-to-DC Alternator Charger',
-        badge: 'Fast Recharge Essential',
-        reason: 'Recharges large battery banks up to 8x faster while driving than a standard 12V car socket.',
-        url: 'https://www.amazon.com/s?k=800W+DC+to+DC+alternator+charger+RV',
-        cta: 'Check Charger Price',
-      },
-    ],
-  };
-}
-
-export default function RvBatteryCalculator() {
+export default function RvBatteryCalculator({
+  affiliateConfig = DEFAULT_AFFILIATE_CONFIG,
+}: {
+  affiliateConfig?: any;
+}) {
   const [watts, setWatts] = useState<string>('45');
   const [hours, setHours] = useState<string>('24');
   const [voltage, setVoltage] = useState<number>(12);
@@ -120,10 +61,31 @@ export default function RvBatteryCalculator() {
     };
   }, [watts, hours, voltage, dod]);
 
-  const recommendations = useMemo(
-    () => getDynamicRecommendations(results.requiredNominalWh, voltage),
-    [results.requiredNominalWh, voltage]
-  );
+  const { tierLabel, recommendationItems } = useMemo(() => {
+    const isCompact = results.requiredNominalWh <= 1200;
+    const isMid = results.requiredNominalWh <= 2500;
+
+    const label = isCompact
+      ? 'Compact & Weekend Boondocking Tier (Up to 1,200Wh)'
+      : isMid
+        ? 'Multi-Day Off-Grid Tier (1,200Wh – 2,500Wh)'
+        : 'Heavy-Duty & RV AC Tier (2,500Wh+)';
+
+    const slotKeys = isCompact
+      ? ['battery-compact-diy', 'battery-compact-station']
+      : isMid
+        ? ['battery-mid-diy', 'battery-mid-station']
+        : ['battery-heavy-station', 'battery-heavy-charger'];
+
+    return {
+      tierLabel: label,
+      recommendationItems: getSlotProducts(affiliateConfig, slotKeys, {
+        voltage,
+        usable100: Math.round(100 * voltage * 0.8).toLocaleString(),
+        usable200: Math.round(200 * voltage * 0.8).toLocaleString(),
+      }),
+    };
+  }, [affiliateConfig, results.requiredNominalWh, voltage]);
 
   const applyPreset = (preset: Preset) => {
     setWatts(String(preset.watts));
@@ -344,54 +306,12 @@ export default function RvBatteryCalculator() {
         </div>
       </div>
 
-      {/* DYNAMIC AFFILIATE RECOMMENDATIONS (BENEATH RESULTS, NON-INTRUSIVE) */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-emerald-600 font-bold text-xs uppercase tracking-widest block mb-1">
-              Matched to Your {Math.ceil(results.requiredNominalWh).toLocaleString()} Wh Result
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              {recommendations.tierLabel}
-            </h2>
-          </div>
-          <Link
-            href="/about"
-            className="text-xs font-semibold text-slate-400 hover:text-slate-700"
-          >
-            Affiliate Disclosure
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {recommendations.items.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200"
-            >
-              <div>
-                <span className="inline-block bg-slate-900 text-emerald-400 font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md mb-3">
-                  {item.badge}
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-5">
-                  {item.reason}
-                </p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold py-3 px-4 rounded-xl text-center text-sm transition-colors shadow-xs"
-              >
-                {item.cta} →
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* DYNAMIC AFFILIATE RECOMMENDATIONS FROM FIRESTORE */}
+      <ToolAffiliateSection
+        eyebrow={`Matched to Your ${Math.ceil(results.requiredNominalWh).toLocaleString()} Wh Result`}
+        heading={tierLabel}
+        items={recommendationItems}
+      />
     </div>
   );
 }
