@@ -16,22 +16,22 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://trendifacts.com"),
-  title: "Trendifacts: Power Station Sizing & Outage Guides",
+  title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
   description:
-    "Portable power station runtime charts, wattage sizing math, solar recharge guides, and home blackout prep—built on verified manufacturer specs.",
+    "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts—built on verified manufacturer specs.",
   openGraph: {
     siteName: "Trendifacts",
     type: "website",
     url: "https://trendifacts.com",
-    title: "Trendifacts: Power Station Sizing & Outage Guides",
+    title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
     description:
-      "Portable power station runtime charts, wattage sizing math, solar recharge guides, and home blackout prep—built on verified manufacturer specs.",
+      "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts—built on verified manufacturer specs.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Trendifacts: Power Station Sizing & Outage Guides",
+    title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
     description:
-      "Portable power station runtime charts, wattage sizing math, solar recharge guides, and home blackout prep.",
+      "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts.",
   },
   robots: {
     index: true,

@@ -9,7 +9,7 @@ import QuickPick from '@/components/QuickPick';
 import RuntimeCalculator from '@/components/RuntimeCalculator';
 import parse, { domToReact } from 'html-react-parser';
 
-// Helper that strips CKEditor's auto-links, spans, and &nbsp; entities inside shortcodes
+// Helper that strips CKEditor's auto-links, spans, and   entities inside shortcodes
 const getNodeText = (node: any): string => {
   if (!node) return '';
   if (node.type === 'text') return node.data || '';
@@ -24,6 +24,16 @@ const getFeaturedImageUrl = (featuredImage: any): string | null => {
   if (!featuredImage) return null;
   if (typeof featuredImage === 'string') return featuredImage;
   return featuredImage?.node?.sourceUrl || null;
+};
+
+// Helper to safely extract primary category if returned by API
+const getPrimaryCategory = (post: any): { name: string; slug: string } | null => {
+  const cat =
+    post?.categories?.nodes?.[0] ||
+    post?.categories?.edges?.[0]?.node ||
+    (Array.isArray(post?.categories) ? post.categories[0] : null);
+  if (!cat?.slug || !cat?.name) return null;
+  return { name: cat.name, slug: cat.slug };
 };
 
 // Helper to automatically extract Questions & Answers from HTML
@@ -62,7 +72,8 @@ export async function generateMetadata({ params }: { params: any }) {
   const canonicalUrl = `https://trendifacts.com/${cleanSlug}`;
   const pageTitle = post.seoTitle ? `${post.seoTitle} | Trendifacts` : `${post.title} | Trendifacts`;
   const pageDescription =
-    post.metaDescription || 'Portable power station sizing math, runtime tables, and blackout preparedness guides.';
+    post.metaDescription ||
+    'RV battery sizing, solar and alternator charging math, and portable power station runtime charts.';
   const heroImageUrl = getFeaturedImageUrl(post.featuredImage);
 
   return {
@@ -103,6 +114,7 @@ const RelatedPostCard = ({ post }: { post: any }) => {
         {imageUrl ? (
           <img
             src={imageUrl}
+            referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             alt={post.title}
           />
@@ -137,11 +149,14 @@ export default async function SinglePost({ params }: { params: any }) {
   const cleanSlug = (post.slug || resolvedParams.slug || '').replace(/^\/+|\/+$/g, '');
   const canonicalUrl = `https://trendifacts.com/${cleanSlug}`;
 
-  const relatedPosts =
-    latestPostsData?.edges
-      ?.map((edge: any) => edge.node)
-      .filter((p: any) => p.slug !== cleanSlug && p.status !== 'draft')
-      .slice(0, 3) || [];
+  const rawLatest = Array.isArray(latestPostsData)
+    ? latestPostsData
+    : latestPostsData?.edges || [];
+
+  const relatedPosts = rawLatest
+    .map((item: any) => item?.node || item)
+    .filter((p: any) => p && p.slug !== cleanSlug && p.status !== 'draft')
+    .slice(0, 3);
 
   const formattedDate = new Date(post.modified || post.date).toLocaleDateString('en-US', {
     month: 'long',
@@ -150,6 +165,7 @@ export default async function SinglePost({ params }: { params: any }) {
   });
 
   const heroImageUrl = getFeaturedImageUrl(post.featuredImage);
+  const primaryCategory = getPrimaryCategory(post);
   const authorName =
     post.author?.node?.name && post.author.node.name.toLowerCase() !== 'admin'
       ? post.author.node.name
@@ -210,6 +226,14 @@ export default async function SinglePost({ params }: { params: any }) {
       {/* 1. DARK HERO HEADER */}
       <header className="bg-slate-900 pt-14 pb-36 md:pt-16 md:pb-40 px-4 border-b-4 border-slate-800">
         <div className="max-w-4xl mx-auto text-center">
+          {primaryCategory && (
+            <Link
+              href={`/category/${primaryCategory.slug}`}
+              className="inline-block text-emerald-400 hover:text-emerald-300 font-bold tracking-widest uppercase text-xs mb-4 transition-colors"
+            >
+              {primaryCategory.name}
+            </Link>
+          )}
           <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white leading-tight mb-6">
             {post.title}
           </h1>
@@ -240,6 +264,7 @@ export default async function SinglePost({ params }: { params: any }) {
                 <div className="w-full aspect-video rounded-xl overflow-hidden bg-slate-100 mb-8 shadow-sm">
                   <img
                     src={heroImageUrl}
+                    referrerPolicy="no-referrer"
                     alt={post.title}
                     className="w-full h-full object-cover"
                   />
@@ -249,7 +274,7 @@ export default async function SinglePost({ params }: { params: any }) {
               {/* Honest Methodology & Affiliate Disclosure */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
                 <div>
-                  <strong>Disclosure:</strong> Trendifacts compares backup power gear using manufacturer specs and watt-hour sizing math. Links on this page may earn a commission at no extra cost to you.
+                  <strong>Disclosure:</strong> Trendifacts compares RV power, solar, and backup gear using verified manufacturer specs and watt-hour sizing math. Links on this page may earn a commission at no extra cost to you.
                 </div>
                 <Link
                   href="/about"
@@ -380,7 +405,7 @@ export default async function SinglePost({ params }: { params: any }) {
                 href="/"
                 className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
               >
-                VIEW ALL &rarr;
+                VIEW ALL →
               </Link>
             </div>
 

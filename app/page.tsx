@@ -1,15 +1,44 @@
 import { getLatestPosts, getCategoryBySlug } from '../lib/api';
 import Link from 'next/link';
 import AdSlot from '../components/AdSlot';
+import HeroSearch from '../components/HeroSearch';
 
 export const dynamic = 'force-dynamic';
+
+const FREE_TOOLS = [
+  {
+    label: 'Battery Capacity',
+    subtitle: 'Ah & Wh Sizing',
+    href: '/tools/rv-battery-calculator',
+  },
+  {
+    label: 'RV AC Runtime',
+    subtitle: '13,500–15k BTU',
+    href: '/tools/rv-ac-power-calculator',
+  },
+  {
+    label: 'Solar & Alternator',
+    subtitle: '0.75 Solar + DC-DC',
+    href: '/tools/rv-solar-charging-calculator',
+  },
+  {
+    label: 'Daily Load Builder',
+    subtitle: '24-Hr Budget',
+    href: '/tools/rv-power-usage-calculator',
+  },
+  {
+    label: 'Inverter & Wire',
+    subtitle: 'AWG & Fuse Size',
+    href: '/tools/inverter-size-calculator',
+  },
+];
 
 const DEFAULT_SIDEBAR_GEAR = [
   {
     title: 'EcoFlow DELTA 2 Max',
-    badge: 'Best Home Backup',
+    badge: 'Best RV & Off-Grid',
     description:
-      'The best balance of capacity, fast-charging, and quiet operation for home backup.',
+      'Strong 2,048Wh capacity, fast solar and alternator recharge support, and quiet operation for RV boondocking.',
     image:
       'https://m.media-amazon.com/images/I/61S7BrCBj7L._AC_SL1500_.jpg',
     amazonUrl:
@@ -17,9 +46,9 @@ const DEFAULT_SIDEBAR_GEAR = [
   },
   {
     title: 'Anker SOLIX C1000',
-    badge: 'Best for Renters',
+    badge: 'Best Compact Camper',
     description:
-      'Incredible compact size with high output. Perfect for apartments and renters.',
+      'Compact 1,056Wh LiFePO4 build with high AC output—ideal for 12V fridges, CPAPs, and weekend truck campers.',
     image:
       'https://m.media-amazon.com/images/I/71w62O9iNXL._AC_SL1500_.jpg',
     amazonUrl:
@@ -63,8 +92,8 @@ function extractSidebarGearFromPosts(posts: any[]) {
     while ((match = regex.exec(content)) !== null) {
       const inner = match[1]
         .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
+        .replace(/ /gi, ' ')
+        .replace(/&/gi, '&')
         .trim();
       const parts = inner.split('||').map((s) => s.trim());
       const [title, badge, image, amazonUrl] = parts;
@@ -80,7 +109,7 @@ function extractSidebarGearFromPosts(posts: any[]) {
           badge: badge || 'Top Pick',
           description: post.excerpt
             ? String(post.excerpt).replace(/<[^>]+>/g, '').slice(0, 110) + '...'
-            : 'Tested and recommended for reliable backup power.',
+            : 'Spec-verified pick for reliable RV and off-grid power.',
           image,
           amazonUrl: amazonUrl || '#',
         });
@@ -92,7 +121,7 @@ function extractSidebarGearFromPosts(posts: any[]) {
   return extracted.length >= 2 ? extracted : DEFAULT_SIDEBAR_GEAR;
 }
 
-// 1. Compact Card for "Highest Rated Gear"
+// 1. Compact Card for Featured Row
 const CompactCard = ({ post }: { post: any }) => {
   const imgUrl = getImageUrl(post);
   const score = getReviewScore(post);
@@ -187,13 +216,19 @@ const PostCard = ({ post }: { post: any }) => {
 };
 
 export default async function Home() {
-  const [latestPostsData, runtimeCategory, gearCategory, outageCategory] =
-    await Promise.all([
-      getLatestPosts(),
-      getCategoryBySlug('runtime-sizing-guides'),
-      getCategoryBySlug('gear-buying-guides'),
-      getCategoryBySlug('outage-prep-checklists'),
-    ]);
+  const [
+    latestPostsData,
+    rvPowerCategory,
+    chargingCategory,
+    runtimeCategory,
+    portableCategory,
+  ] = await Promise.all([
+    getLatestPosts(),
+    getCategoryBySlug('rv-power'),
+    getCategoryBySlug('charging'),
+    getCategoryBySlug('runtime-sizing-guides'),
+    getCategoryBySlug('portable-power'),
+  ]);
 
   // Works whether latestPostsData is an Array of posts OR has .edges
   const rawList = Array.isArray(latestPostsData)
@@ -204,20 +239,47 @@ export default async function Home() {
 
   const heroPost = normalizedPosts[0];
   const subPosts = [normalizedPosts[1], normalizedPosts[2]].filter(Boolean);
-  const topRatedPosts = normalizedPosts.slice(3, 6);
+  const featuredPosts = normalizedPosts.slice(3, 6);
 
+  const rvPowerPosts = rvPowerCategory?.posts?.edges?.slice(0, 2) || [];
+  const chargingPosts = chargingCategory?.posts?.edges?.slice(0, 2) || [];
   const runtimePosts = runtimeCategory?.posts?.edges?.slice(0, 2) || [];
-  const gearPosts = gearCategory?.posts?.edges?.slice(0, 2) || [];
-  const outagePosts = outageCategory?.posts?.edges?.slice(0, 2) || [];
+  const portablePosts = portableCategory?.posts?.edges?.slice(0, 2) || [];
 
   const sidebarGearPicks = extractSidebarGearFromPosts(normalizedPosts);
 
+  const categorySections = [
+    {
+      title: 'RV Power & Batteries',
+      slug: 'rv-power',
+      posts: rvPowerPosts,
+    },
+    {
+      title: 'Solar & Alternator Charging',
+      slug: 'charging',
+      posts: chargingPosts,
+    },
+    {
+      title: 'Runtime & Sizing',
+      slug: 'runtime-sizing-guides',
+      posts: runtimePosts,
+    },
+    {
+      title: 'Portable Power & Backup',
+      slug: 'portable-power',
+      posts: portablePosts,
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-[#f8fafc] font-sans pb-20">
-      <div className="max-w-[1400px] mx-auto px-4 pt-12">
+      <div className="max-w-[1400px] mx-auto px-4 pt-8 md:pt-10">
+        {/* 0. INLINE HERO SEARCH BAR */}
+        <HeroSearch />
+
         {/* 1. HERO MOSAIC */}
         {heroPost && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-12">
             <Link
               href={`/${heroPost.slug}`}
               className="lg:col-span-8 group relative rounded-2xl overflow-hidden aspect-video md:aspect-[21/9] lg:aspect-auto lg:h-[500px]"
@@ -276,8 +338,44 @@ export default async function Home() {
           </div>
         )}
 
-        {/* 2. HIGHEST RATED GEAR ROW */}
-        {topRatedPosts.length > 0 && (
+        {/* 1.5 FREE RV POWER CALCULATORS SPOTLIGHT (ALL 5 TOOLS) */}
+        <section className="mb-14 bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <span className="text-emerald-400 font-bold text-[11px] uppercase tracking-widest block">
+                Free Interactive Utilities
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                Size Your RV Power Setup in Seconds
+              </h2>
+            </div>
+            <Link
+              href="/tools"
+              className="text-xs font-extrabold uppercase tracking-wider text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap text-center"
+            >
+              Open All 5 Tools →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+            {FREE_TOOLS.map((tool) => (
+              <Link
+                key={tool.href}
+                href={tool.href}
+                className="group bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-emerald-400 rounded-xl px-3.5 py-3 text-center transition-colors last:col-span-2 md:last:col-span-1 flex flex-col items-center justify-center"
+              >
+                <span className="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-emerald-300 transition-colors">
+                  {tool.label} →
+                </span>
+                <span className="text-[11px] text-slate-400 mt-0.5">
+                  {tool.subtitle}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* 2. FEATURED RV & OFF-GRID GUIDES ROW */}
+        {featuredPosts.length > 0 && (
           <section className="mb-16">
             <div className="flex items-end justify-between border-b-4 border-emerald-500 pb-2 mb-8">
               <h2 className="text-3xl font-black text-slate-900 tracking-tight uppercase flex items-center gap-2">
@@ -289,11 +387,11 @@ export default async function Home() {
                 >
                   <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
                 </svg>
-                Highest Rated Gear
+                Featured RV & Off-Grid Guides
               </h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {topRatedPosts.map((post: any) => (
+              {featuredPosts.map((post: any) => (
                 <CompactCard key={post.id || post.slug} post={post} />
               ))}
             </div>
@@ -307,72 +405,30 @@ export default async function Home() {
 
         {/* 3. MAIN LAYOUT */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* LEFT COLUMN: CATEGORY SECTIONS */}
+          {/* LEFT COLUMN: 4 RV CATEGORY SECTIONS */}
           <div className="lg:col-span-8 flex flex-col gap-16">
-            {/* Category Block 1: Runtime Guides */}
-            {runtimePosts.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between border-b-4 border-slate-900 pb-2 mb-8">
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">
-                    Runtime Guides
-                  </h2>
-                  <Link
-                    href="/category/runtime-sizing-guides"
-                    className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
-                  >
-                    SEE ALL &rarr;
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {runtimePosts.map(({ node }: { node: any }) => (
-                    <PostCard key={node.id || node.slug} post={node} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Category Block 2: Balcony & Renter Solar */}
-            {gearPosts.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between border-b-4 border-slate-900 pb-2 mb-8">
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">
-                    Balcony & Renter Solar
-                  </h2>
-                  <Link
-                    href="/category/gear-buying-guides"
-                    className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
-                  >
-                    SEE ALL &rarr;
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {gearPosts.map(({ node }: { node: any }) => (
-                    <PostCard key={node.id || node.slug} post={node} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Category Block 3: Outage Prep */}
-            {outagePosts.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between border-b-4 border-slate-900 pb-2 mb-8">
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">
-                    Outage Prep
-                  </h2>
-                  <Link
-                    href="/category/outage-prep-checklists"
-                    className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
-                  >
-                    SEE ALL &rarr;
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {outagePosts.map(({ node }: { node: any }) => (
-                    <PostCard key={node.id || node.slug} post={node} />
-                  ))}
-                </div>
-              </section>
+            {categorySections.map(
+              (section) =>
+                section.posts.length > 0 && (
+                  <section key={section.slug}>
+                    <div className="flex items-end justify-between border-b-4 border-slate-900 pb-2 mb-8">
+                      <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">
+                        {section.title}
+                      </h2>
+                      <Link
+                        href={`/category/${section.slug}`}
+                        className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
+                      >
+                        SEE ALL →
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      {section.posts.map(({ node }: { node: any }) => (
+                        <PostCard key={node.id || node.slug} post={node} />
+                      ))}
+                    </div>
+                  </section>
+                )
             )}
           </div>
 
@@ -382,7 +438,7 @@ export default async function Home() {
               <div className="bg-white border-2 border-emerald-500/20 rounded-2xl p-6 shadow-lg shadow-emerald-500/5">
                 <h3 className="font-extrabold text-xl text-slate-900 mb-6 flex items-center gap-2">
                   <span className="w-2 h-6 bg-emerald-500 rounded-sm inline-block"></span>
-                  Top Rated Gear Picks
+                  Top RV & Off-Grid Picks
                 </h3>
 
                 {sidebarGearPicks.map((item, idx) => (

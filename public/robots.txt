@@ -1,0 +1,9 @@
+# *
+User-agent: *
+Allow: /
+
+# Host
+Host: https://trendifacts.com
+
+# Sitemaps
+Sitemap: https://trendifacts.com/sitemap.xml

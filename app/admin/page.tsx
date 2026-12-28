@@ -12,45 +12,71 @@ import RuntimeCalculator from '@/components/RuntimeCalculator';
 
 const CustomEditor = dynamic(() => import('@/components/CustomEditor'), { ssr: false });
 
-// Normalizes any legacy category name or slug into the 3 main dropdown values
+// Normalizes any legacy or current category name/slug into the 4 RV-focused hubs
 const normalizeAdminCategory = (rawCategory: any): string => {
   if (!rawCategory) return 'runtime-sizing-guides';
   const firstVal = Array.isArray(rawCategory) ? rawCategory[0] : rawCategory;
   const str = String(firstVal || '').toLowerCase().trim();
 
-  if (str.includes('runtime') || str.includes('sizing')) {
-    return 'runtime-sizing-guides';
+  // Exact slug matches first
+  if (str === 'rv-power') return 'rv-power';
+  if (str === 'charging') return 'charging';
+  if (str === 'runtime-sizing-guides') return 'runtime-sizing-guides';
+  if (str === 'portable-power') return 'portable-power';
+
+  // Legacy & keyword fallbacks
+  if (
+    str.includes('rv') ||
+    str.includes('chassis') ||
+    str.includes('batter') ||
+    str.includes('lifepo4')
+  ) {
+    return 'rv-power';
   }
   if (
+    str.includes('charg') ||
+    str.includes('alternator') ||
+    str.includes('dc-to-dc') ||
+    str.includes('solar') ||
     str.includes('balcony') ||
     str.includes('renter') ||
-    str.includes('solar') ||
     str.includes('gear') ||
     str.includes('buying')
   ) {
-    return 'gear-buying-guides';
+    return 'charging';
   }
-  if (str.includes('outage') || str.includes('prep') || str.includes('checklist')) {
-    return 'outage-prep-checklists';
+  if (
+    str.includes('portable') ||
+    str.includes('backup') ||
+    str.includes('outage') ||
+    str.includes('prep') ||
+    str.includes('checklist')
+  ) {
+    return 'portable-power';
   }
+  if (str.includes('runtime') || str.includes('sizing')) {
+    return 'runtime-sizing-guides';
+  }
+
   return 'runtime-sizing-guides';
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
-  'runtime-sizing-guides': 'Runtime Guides',
-  'gear-buying-guides': 'Balcony & Renter Solar',
-  'outage-prep-checklists': 'Outage Prep',
+  'rv-power': 'RV Power & Batteries',
+  charging: 'Solar & Alternator Charging',
+  'runtime-sizing-guides': 'Runtime & Sizing',
+  'portable-power': 'Portable Power & Backup',
 };
 
 // Helper to clean HTML tags & entities that CKEditor injects inside shortcodes
 const cleanShortcodeInner = (str: string): string => {
   return str
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
+    .replace(/ /gi, ' ')
     .replace(/\u00A0/g, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+    .replace(/&/gi, '&')
+    .replace(/"/gi, '"')
+    .replace(/'/gi, "'")
     .trim();
 };
 
@@ -60,7 +86,10 @@ const preprocessShortcodes = (html: string): string => {
 
   let processed = html;
 
-  processed = processed.replace(/\[\s*runtime-calculator\s*\]/gi, '<div data-shortcode="runtime-calculator"></div>');
+  processed = processed.replace(
+    /\[\s*runtime-calculator\s*\]/gi,
+    '<div data-shortcode="runtime-calculator"></div>'
+  );
 
   processed = processed.replace(/\[\s*AMAZON_CARD\s*\|\|([\s\S]*?)\]/gi, (_, inner) => {
     const cleaned = cleanShortcodeInner(inner);
@@ -83,7 +112,7 @@ export default function AdminDashboard() {
   const [slug, setSlug] = useState('');
   const [seoTitle, setSeoTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
-  const [category, setCategory] = useState('runtime-sizing-guides');
+  const [category, setCategory] = useState('rv-power');
   const [featuredImage, setFeaturedImage] = useState('');
   const [reviewScore, setReviewScore] = useState('');
   const [content, setContent] = useState('');
@@ -145,7 +174,7 @@ export default function AdminDashboard() {
     setSlug('');
     setSeoTitle('');
     setMetaDescription('');
-    setCategory('runtime-sizing-guides');
+    setCategory('rv-power');
     setFeaturedImage('');
     setReviewScore('');
     setContent('');
@@ -183,7 +212,7 @@ export default function AdminDashboard() {
   };
 
   const buildQuickPickShortcode = () => {
-    return `[QUICK_PICK || ${qpTitle.trim() || 'Product Name'} || ${qpReason.trim() || 'Best for reliable backup power'} || ${qpUrl.trim() || 'https://amazon.com'}]`;
+    return `[QUICK_PICK || ${qpTitle.trim() || 'Product Name'} || ${qpReason.trim() || 'Best for reliable RV and off-grid power'} || ${qpUrl.trim() || 'https://amazon.com'}]`;
   };
 
   const resetAmazonBuilder = () => {
@@ -224,8 +253,8 @@ export default function AdminDashboard() {
           featuredImage,
           reviewScore,
           content,
-          status: targetStatus
-        })
+          status: targetStatus,
+        }),
       });
 
       const data = await res.json();
@@ -236,7 +265,11 @@ export default function AdminDashboard() {
         setCategory(normalizedCat);
         setPostStatus(targetStatus);
         setIsEditingExisting(true);
-        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const time = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
         setStatus(
           targetStatus === 'draft'
             ? `📝 Draft saved at ${time}`
@@ -270,7 +303,9 @@ export default function AdminDashboard() {
               setSharePin(false);
               setShareIG(false);
             } else {
-              setStatus(`⚠️ Published live, but social share failed: ${shareData.error || 'Check tokens'}`);
+              setStatus(
+                `⚠️ Published live, but social share failed: ${shareData.error || 'Check tokens'}`
+              );
             }
           } catch {
             setStatus(`⚠️ Published live, but social share request failed.`);
@@ -298,7 +333,7 @@ export default function AdminDashboard() {
     }
   };
 
-  const filteredPosts = posts.filter(p => {
+  const filteredPosts = posts.filter((p) => {
     const matchesSearch =
       p.title?.toLowerCase().includes(search.toLowerCase()) ||
       p.slug?.toLowerCase().includes(search.toLowerCase());
@@ -311,7 +346,7 @@ export default function AdminDashboard() {
     replace: (domNode: any) => {
       if (domNode.attribs && domNode.attribs.class === 'react-product-card') {
         return (
-          <ProductCard 
+          <ProductCard
             title={domNode.attribs['data-title']}
             badge={domNode.attribs['data-badge']}
             link={domNode.attribs['data-link']}
@@ -360,13 +395,12 @@ export default function AdminDashboard() {
           );
         }
       }
-    }
+    },
   };
 
   return (
     <div className="min-h-screen bg-slate-100 p-4 md:p-8">
       <div className="max-w-[1500px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
         {/* LEFT SIDEBAR */}
         <aside className="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:sticky lg:top-8 max-h-[88vh] flex flex-col">
           <div className="flex items-center justify-between mb-4">
@@ -436,7 +470,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400 font-normal truncate">
                       <span className="text-[10px] font-semibold text-slate-500 bg-slate-200/70 px-1.5 py-0.2 rounded">
-                        {CATEGORY_LABELS[normCat] || 'Runtime Guides'}
+                        {CATEGORY_LABELS[normCat] || 'Runtime & Sizing'}
                       </span>
                       <span className="truncate">/{post.slug}</span>
                     </div>
@@ -464,13 +498,16 @@ export default function AdminDashboard() {
             }}
             className="relative"
           >
-            
             {/* Sticky Action Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100 sticky top-0 bg-white z-20 pt-2">
               <div>
                 <div className="flex items-center gap-2.5">
                   <h1 className="text-xl md:text-2xl font-black text-slate-900">
-                    {showPreview ? 'Previewing Article' : (isEditingExisting ? 'Editing Article' : 'New Article')}
+                    {showPreview
+                      ? 'Previewing Article'
+                      : isEditingExisting
+                        ? 'Editing Article'
+                        : 'New Article'}
                   </h1>
                   <span
                     className={`text-[10px] uppercase font-black px-2 py-0.5 rounded-full ${
@@ -482,9 +519,7 @@ export default function AdminDashboard() {
                     {postStatus === 'draft' ? 'Draft' : 'Published'}
                   </span>
                 </div>
-                {status && (
-                  <p className="text-xs font-bold text-emerald-600 mt-1">{status}</p>
-                )}
+                {status && <p className="text-xs font-bold text-emerald-600 mt-1">{status}</p>}
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -497,13 +532,13 @@ export default function AdminDashboard() {
                     View Live ↗
                   </Link>
                 )}
-                
+
                 <button
                   type="button"
                   onClick={() => setShowPreview(!showPreview)}
                   className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
-                    showPreview 
-                      ? 'bg-amber-100 border-amber-200 text-amber-900 hover:bg-amber-200' 
+                    showPreview
+                      ? 'bg-amber-100 border-amber-200 text-amber-900 hover:bg-amber-200'
                       : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -556,7 +591,11 @@ export default function AdminDashboard() {
                   disabled={isSaving}
                   className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-2.5 px-5 rounded-xl shadow-md text-xs transition"
                 >
-                  {isSaving ? 'Saving...' : postStatus === 'published' && isEditingExisting ? '🚀 Update Live Post' : '🚀 Publish Post'}
+                  {isSaving
+                    ? 'Saving...'
+                    : postStatus === 'published' && isEditingExisting
+                      ? '🚀 Update Live Post'
+                      : '🚀 Publish Post'}
                 </button>
               </div>
             </div>
@@ -569,20 +608,24 @@ export default function AdminDashboard() {
                     {title || 'Untitled Post'}
                   </h1>
                   {featuredImage && (
-                    <img 
-                      src={featuredImage} 
-                      alt="Featured Preview" 
-                      className="w-full aspect-video object-cover rounded-xl mb-10 shadow-sm" 
+                    <img
+                      src={featuredImage}
+                      alt="Featured Preview"
+                      className="w-full aspect-video object-cover rounded-xl mb-10 shadow-sm"
                     />
                   )}
-                  <div 
+                  <div
                     className="prose prose-lg prose-slate max-w-none font-sans
                                [&>p]:mb-6 [&>p]:text-lg [&>p]:leading-relaxed [&>p]:text-slate-700
                                [&>h2]:text-2xl [&>h2]:md:text-3xl [&>h2]:font-extrabold [&>h2]:text-slate-900 [&>h2]:mt-10 [&>h2]:mb-4
                                [&>h3]:text-xl [&>h3]:font-bold [&>h3]:text-slate-900 [&>h3]:mt-8 [&>h3]:mb-3
                                [&>img]:rounded-xl [&>img]:shadow-md [&>img]:my-8 [&>img]:w-full [&>img]:object-cover"
                   >
-                    {content ? parse(preprocessShortcodes(content), parseOptions) : <p className="text-slate-400 italic">No content written yet...</p>}
+                    {content ? (
+                      parse(preprocessShortcodes(content), parseOptions)
+                    ) : (
+                      <p className="text-slate-400 italic">No content written yet...</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -591,25 +634,31 @@ export default function AdminDashboard() {
               <div className="space-y-6 mt-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Post H1 Title</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Post H1 Title
+                    </label>
                     <input
                       type="text"
                       required
                       value={title}
                       onChange={(e) => handleTitleChange(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                      placeholder="e.g. Best Portable Power Stations"
+                      placeholder="e.g. Best Alternator Chargers for RVs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">URL Slug</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      URL Slug
+                    </label>
                     <input
                       type="text"
                       required
                       value={slug}
-                      onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                      onChange={(e) =>
+                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))
+                      }
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                      placeholder="e.g. best-portable-power-stations"
+                      placeholder="e.g. best-alternator-chargers-rv"
                     />
                   </div>
                 </div>
@@ -621,7 +670,11 @@ export default function AdminDashboard() {
                   <div>
                     <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                       <span>SEO Title (Optional — Defaults to Post H1 Title)</span>
-                      <span className={(seoTitle || title).length > 60 ? 'text-amber-600' : 'text-slate-400'}>
+                      <span
+                        className={
+                          (seoTitle || title).length > 60 ? 'text-amber-600' : 'text-slate-400'
+                        }
+                      >
                         {(seoTitle || title).length} / 60 chars
                       </span>
                     </div>
@@ -637,7 +690,11 @@ export default function AdminDashboard() {
                   <div>
                     <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                       <span>Meta Description</span>
-                      <span className={metaDescription.length > 160 ? 'text-amber-600' : 'text-slate-400'}>
+                      <span
+                        className={
+                          metaDescription.length > 160 ? 'text-amber-600' : 'text-slate-400'
+                        }
+                      >
                         {metaDescription.length} / 160 chars
                       </span>
                     </div>
@@ -653,20 +710,25 @@ export default function AdminDashboard() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Category</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Category
+                    </label>
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     >
-                      <option value="runtime-sizing-guides">Runtime Guides</option>
-                      <option value="gear-buying-guides">Balcony & Renter Solar</option>
-                      <option value="outage-prep-checklists">Outage Prep</option>
+                      <option value="rv-power">RV Power & Batteries</option>
+                      <option value="charging">Solar & Alternator Charging</option>
+                      <option value="runtime-sizing-guides">Runtime & Sizing</option>
+                      <option value="portable-power">Portable Power & Backup</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Featured Image URL</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Featured Image URL
+                    </label>
                     <div className="flex gap-2 items-center">
                       <input
                         type="text"
@@ -712,7 +774,9 @@ export default function AdminDashboard() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Review Score (Optional)</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Review Score (Optional)
+                    </label>
                     <input
                       type="text"
                       value={reviewScore}
@@ -726,14 +790,20 @@ export default function AdminDashboard() {
                 {/* CKEditor + Quick Shortcode Generator Toolbar */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <label className="block text-xs font-bold text-slate-700 uppercase">Article Content</label>
-                    
+                    <label className="block text-xs font-bold text-slate-700 uppercase">
+                      Article Content
+                    </label>
+
                     {/* QUICK-INSERT TOOLBAR BUTTONS */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">Insert Widget:</span>
+                      <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">
+                        Insert Widget:
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setActiveBuilder(activeBuilder === 'amazon' ? 'none' : 'amazon')}
+                        onClick={() =>
+                          setActiveBuilder(activeBuilder === 'amazon' ? 'none' : 'amazon')
+                        }
                         className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition ${
                           activeBuilder === 'amazon'
                             ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
@@ -745,7 +815,9 @@ export default function AdminDashboard() {
 
                       <button
                         type="button"
-                        onClick={() => setActiveBuilder(activeBuilder === 'quickpick' ? 'none' : 'quickpick')}
+                        onClick={() =>
+                          setActiveBuilder(activeBuilder === 'quickpick' ? 'none' : 'quickpick')
+                        }
                         className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition ${
                           activeBuilder === 'quickpick'
                             ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
@@ -783,27 +855,33 @@ export default function AdminDashboard() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Product Title</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Product Title
+                          </label>
                           <input
                             type="text"
                             value={amzTitle}
                             onChange={(e) => setAmzTitle(e.target.value)}
-                            placeholder="e.g. EcoFlow DELTA Pro (3600Wh)"
+                            placeholder="e.g. EcoFlow 800W Alternator Charger"
                             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Award Badge</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Award Badge
+                          </label>
                           <input
                             type="text"
                             value={amzBadge}
                             onChange={(e) => setAmzBadge(e.target.value)}
-                            placeholder="e.g. Best Overall / Heavy-Duty Pick"
+                            placeholder="e.g. Best for RV Alternator Charging"
                             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Product Image URL (Amazon or Cloudinary)</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Product Image URL (Amazon or Cloudinary)
+                          </label>
                           <div className="flex gap-1.5">
                             <input
                               type="text"
@@ -825,7 +903,10 @@ export default function AdminDashboard() {
                                   const formData = new FormData();
                                   formData.append('file', file);
                                   try {
-                                    const res = await fetch('/api/upload', { method: 'POST', body: formData });
+                                    const res = await fetch('/api/upload', {
+                                      method: 'POST',
+                                      body: formData,
+                                    });
                                     const data = await res.json();
                                     if (data.url) {
                                       setAmzImage(data.url);
@@ -840,7 +921,9 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Amazon Affiliate Link</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Affiliate Link
+                          </label>
                           <input
                             type="text"
                             value={amzUrl}
@@ -899,27 +982,33 @@ export default function AdminDashboard() {
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Product Name</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Product Name
+                          </label>
                           <input
                             type="text"
                             value={qpTitle}
                             onChange={(e) => setQpTitle(e.target.value)}
-                            placeholder="e.g. Jackery Explorer 1000 v2"
+                            placeholder="e.g. EcoFlow DELTA 2 Max"
                             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">1-Sentence Verdict / Reason</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            1-Sentence Verdict / Reason
+                          </label>
                           <input
                             type="text"
                             value={qpReason}
                             onChange={(e) => setQpReason(e.target.value)}
-                            placeholder="e.g. Runs a full-size fridge for 14+ hours with 1-hour fast charging."
+                            placeholder="e.g. Adds 1,000Wh in ~1.4 hours of RV driving with 800W alternator input."
                             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Affiliate URL</label>
+                          <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                            Affiliate URL
+                          </label>
                           <input
                             type="text"
                             value={qpUrl}
@@ -966,7 +1055,6 @@ export default function AdminDashboard() {
             )}
           </form>
         </div>
-
       </div>
     </div>
   );
