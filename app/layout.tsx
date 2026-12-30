@@ -1,37 +1,37 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+export const viewport: Viewport = {
+  themeColor: "#102C34",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://trendifacts.com"),
-  title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
+  title: "RV Power & Solar Calculators, Battery Guides | Trendifacts",
   description:
-    "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts—built on verified manufacturer specs.",
+    "Plan your off-grid RV power setup with free battery, solar, inverter and appliance runtime calculators. Explore practical RV power guides and comparisons.",
   openGraph: {
-    siteName: "Trendifacts",
+    siteName: "Trendifacts – RV Power & Solar",
     type: "website",
     url: "https://trendifacts.com",
-    title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
+    title: "RV Power & Solar Calculators, Battery Guides | Trendifacts",
     description:
-      "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts—built on verified manufacturer specs.",
+      "Plan your off-grid RV power setup with free battery, solar, inverter and appliance runtime calculators. Explore practical RV power guides and comparisons.",
+    images: [
+      {
+        url: "https://trendifacts.com/images/rv-solar-hero.jpg",
+        alt: "White Class C camper RV parked before sunlit mountains with portable folding solar panels",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Trendifacts: RV Power, Solar & Runtime Sizing Guides",
+    title: "RV Power & Solar Calculators, Battery Guides | Trendifacts",
     description:
-      "RV battery sizing, DC-to-DC alternator charging, solar recharge math, and portable power station runtime charts.",
+      "Plan your off-grid RV power setup with free battery, solar, inverter and appliance runtime calculators plus practical guides.",
+    images: ["https://trendifacts.com/images/rv-solar-hero.jpg"],
   },
   robots: {
     index: true,
@@ -52,12 +52,20 @@ export default function RootLayout({
   const adsenseId = process.env.NEXT_PUBLIC_ADSENSE_ID;
 
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <head>
+        {/* Load Montserrat & Inter via Google Fonts stylesheet to avoid Next.js 16.3.2 Turbopack font-fetch errors */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap"
+          rel="stylesheet"
+        />
+
         {/* Global AdSense Script — only loads when NEXT_PUBLIC_ADSENSE_ID is configured */}
         {adsenseId && (
           <script
@@ -68,14 +76,15 @@ export default function RootLayout({
         )}
       </head>
       <body
-        className="min-h-full flex flex-col bg-slate-50 text-slate-900 overflow-x-clip"
+        className="min-h-full flex flex-col bg-[#F4F1E9] text-[#102C34] overflow-x-clip"
+        style={{ fontFamily: "var(--font-body), Inter, sans-serif" }}
         suppressHydrationWarning
       >
         {/* Global Navigation Header */}
         <Header />
 
-        {/* Main Content Area */}
-        <main className="flex-grow">{children}</main>
+        {/* Page Content Wrapper (uses <div> so pages with their own <main> don't nest landmarks) */}
+        <div className="flex-grow">{children}</div>
 
         {/* Global Footer */}
         <Footer />
