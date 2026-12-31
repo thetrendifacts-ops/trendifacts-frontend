@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import BrandLogo from '@/components/BrandLogo';
+import GlobalSearch, { type SearchProduct } from '@/components/GlobalSearch';
 
 const NAV_LINKS = [
   { label: 'RV Batteries', href: '/category/rv-power' },
@@ -13,7 +14,11 @@ const NAV_LINKS = [
   { label: 'Portable Power', href: '/category/portable-power' },
 ];
 
-export default function Header() {
+interface HeaderProps {
+  searchProducts?: SearchProduct[];
+}
+
+export default function Header({ searchProducts = [] }: HeaderProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -32,7 +37,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 bg-[#102C34]/95 backdrop-blur-md border-b border-white/10 shadow-sm">
-      <div className="max-w-6xl mx-auto px-4 h-16 sm:h-[68px] flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[68px] flex items-center justify-between gap-3">
         {/* Brand Lockup */}
         <Link
           href="/"
@@ -46,10 +51,10 @@ export default function Header() {
           </span>
         </Link>
 
-        {/* Desktop Navigation */}
+        {/* Desktop Navigation + Search Trigger */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-1 xl:gap-2"
+          className="hidden lg:flex items-center gap-1"
         >
           {NAV_LINKS.map((link) => {
             const active = isActive(link.href);
@@ -57,7 +62,7 @@ export default function Header() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`px-2.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                className={`px-2 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? 'text-[#F4C452] bg-white/10'
                     : 'text-[#F4F1E9]/85 hover:text-[#F4C452] hover:bg-white/5'
@@ -68,16 +73,22 @@ export default function Header() {
             );
           })}
 
-          <Link
-            href="/tools"
-            className="ml-2 bg-[#F4C452] hover:bg-[#e6b33e] text-[#102C34] text-[13px] font-extrabold px-4 py-2 rounded-xl whitespace-nowrap transition-colors shadow-xs"
-          >
-            Free Calculators
-          </Link>
+          <div className="ml-1.5 flex items-center gap-2">
+            <GlobalSearch products={searchProducts} />
+
+            <Link
+              href="/tools"
+              className="bg-[#F4C452] hover:bg-[#e6b33e] text-[#102C34] text-[13px] font-extrabold px-3.5 py-2 rounded-xl whitespace-nowrap transition-colors shadow-sm"
+            >
+              Free Calculators
+            </Link>
+          </div>
         </nav>
 
-        {/* Mobile Actions */}
+        {/* Mobile / Tablet Actions */}
         <div className="flex lg:hidden items-center gap-2">
+          <GlobalSearch products={searchProducts} />
+
           <Link
             href="/tools"
             onClick={() => setMenuOpen(false)}

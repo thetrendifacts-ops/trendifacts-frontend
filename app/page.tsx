@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import Link from 'next/link';
 import AdSlot from '@/components/AdSlot';
-import HeroSearch from '@/components/HeroSearch';
 import EquipmentDiscovery, {
   type EquipmentAffiliateMap,
   type EquipmentId,
@@ -9,7 +9,9 @@ import EquipmentDiscovery, {
 import { db } from '@/lib/firebase-admin';
 import { getToolAffiliates } from '@/lib/tool-affiliates-server';
 
-export const revalidate = 60;
+// 1-hour safety net to protect Firestore daily read quota;
+// publishes/edits can refresh immediately via revalidateTag('posts', { expire: 0 }).
+export const revalidate = 3600;
 
 const HERO_IMAGE_URL = '/images/rv-solar-hero.jpg';
 
@@ -309,41 +311,63 @@ function normalizeCategoryString(raw: unknown): string {
   return String(raw || '').toLowerCase().trim();
 }
 
-async function getPostSummaries(): Promise<PostSummary[]> {
-  if (!db) return [];
-  try {
-    const snapshot = await db.collection('posts').get();
-    const posts: PostSummary[] = [];
+const getPostSummaries = unstable_cache(
+  async (): Promise<PostSummary[]> => {
+    if (!db) return [];
+    try {
+      const snapshot = await db
+        .collection('posts')
+        .select(
+          'slug',
+          'status',
+          'categorySlug',
+          'category',
+          'categoryName',
+          'categories',
+          'featuredImage',
+          'coverImage',
+          'imageUrl',
+          'image',
+          'updatedAt',
+          'publishedAt',
+          'createdAt'
+        )
+        .get();
 
-    snapshot.forEach((doc) => {
-      const data = doc.data() || {};
-      const status = String(data.status || 'published').toLowerCase();
-      if (status === 'draft' || status === 'archived') return;
+      const posts: PostSummary[] = [];
 
-      const slug = String(data.slug || doc.id || '').trim().replace(/^\/+/, '');
-      if (!slug) return;
+      snapshot.forEach((doc) => {
+        const data = doc.data() || {};
+        const status = String(data.status || 'published').toLowerCase();
+        if (status === 'draft' || status === 'archived') return;
 
-      const rawCategory =
-        data.categorySlug || data.category || data.categoryName || data.categories || '';
-      const imageUrl = String(
-        data.featuredImage || data.coverImage || data.imageUrl || data.image || ''
-      ).trim();
+        const slug = String(data.slug || doc.id || '').trim().replace(/^\/+/, '');
+        if (!slug) return;
 
-      posts.push({
-        slug,
-        imageUrl,
-        categoryRaw: normalizeCategoryString(rawCategory),
-        dateMs: parseDateMs(data.updatedAt || data.publishedAt || data.createdAt),
+        const rawCategory =
+          data.categorySlug || data.category || data.categoryName || data.categories || '';
+        const imageUrl = String(
+          data.featuredImage || data.coverImage || data.imageUrl || data.image || ''
+        ).trim();
+
+        posts.push({
+          slug,
+          imageUrl,
+          categoryRaw: normalizeCategoryString(rawCategory),
+          dateMs: parseDateMs(data.updatedAt || data.publishedAt || data.createdAt),
+        });
       });
-    });
 
-    posts.sort((a, b) => b.dateMs - a.dateMs);
-    return posts;
-  } catch (error) {
-    console.error('Homepage Firestore fetch error:', error);
-    return [];
-  }
-}
+      posts.sort((a, b) => b.dateMs - a.dateMs);
+      return posts;
+    } catch (error) {
+      console.error('Homepage Firestore fetch error:', error);
+      return [];
+    }
+  },
+  ['homepage-post-summaries'],
+  { revalidate: 3600, tags: ['posts'] }
+);
 
 export default async function HomePage() {
   const [allPosts, equipmentAffiliates] = await Promise.all([
@@ -377,7 +401,7 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
       />
 
-      {/* 1. ATMOSPHERIC HERO WITH DEEP NAVY & SOLAR GREEN TINT */}
+      {/* 1. CLEAN ATMOSPHERIC HERO WITH DEEP NAVY & SOLAR GREEN TINT */}
       <header className="relative bg-[#102C34] overflow-hidden border-t-4 border-[#19825B]">
         <img
           src={HERO_IMAGE_URL}
@@ -386,19 +410,19 @@ export default async function HomePage() {
           className="absolute inset-0 w-full h-full object-cover object-right md:object-center"
         />
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 pointer-events-none"
           style={{
             backgroundImage:
               'linear-gradient(105deg, rgba(16,44,52,0.88) 0%, rgba(16,44,52,0.52) 48%, rgba(25,130,91,0.16) 100%)',
           }}
         />
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#102C34]/70 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#102C34]/70 to-transparent pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
           <div className="bg-[#102C34]/88 backdrop-blur-md border border-[#F4C452]/25 rounded-2xl p-6 sm:p-8 max-w-xl lg:max-w-2xl shadow-2xl">
             <span className="inline-flex items-center gap-2 bg-[#19825B]/25 border border-[#19825B]/50 text-[#F4C452] text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-4">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F4C452]" />
-              RV Power • Solar • Off-Grid Living
+              RV Power &bull; Solar &bull; Off-Grid Living
             </span>
 
             <h1
@@ -429,7 +453,7 @@ export default async function HomePage() {
             </div>
 
             <p className="text-[11px] font-medium text-[#F4F1E9]/75 mt-3 text-center sm:text-left">
-              Free calculators • Transparent assumptions • No sign-up required
+              Free calculators &bull; Transparent assumptions &bull; No sign-up required
             </p>
           </div>
         </div>
@@ -504,7 +528,7 @@ export default async function HomePage() {
               <div className="w-full bg-[#F4C452] group-hover:bg-[#e6b33e] text-[#102C34] font-extrabold text-sm px-5 py-3.5 rounded-xl flex items-center justify-between transition-colors shadow-sm">
                 <span>Start planning</span>
                 <span className="text-base leading-none group-hover:translate-x-0.5 transition-transform">
-                  →
+                  &rarr;
                 </span>
               </div>
             </Link>
@@ -552,8 +576,6 @@ export default async function HomePage() {
             ))}
           </div>
 
-          <HeroSearch />
-
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 px-0.5">
             <div className="inline-flex items-center gap-2 text-xs sm:text-[13px] text-[#102C34]/75">
               <svg
@@ -577,7 +599,7 @@ export default async function HomePage() {
               className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#19825B] hover:underline whitespace-nowrap"
             >
               <span>View all 5 calculators</span>
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true">&rarr;</span>
             </Link>
           </div>
         </div>
@@ -620,7 +642,7 @@ export default async function HomePage() {
                     {item.step}
                   </span>
                   <span className="hidden lg:inline text-[#19825B] font-bold text-sm opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
-                    →
+                    &rarr;
                   </span>
                 </div>
 
@@ -634,7 +656,7 @@ export default async function HomePage() {
                 </div>
 
                 <span className="lg:hidden text-[#19825B] font-bold text-sm opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
-                  →
+                  &rarr;
                 </span>
               </Link>
             ))}
@@ -659,7 +681,7 @@ export default async function HomePage() {
                 </h2>
               </div>
               <span className="text-xs font-semibold text-[#102C34]/65">
-                Spec-verified sizing & comparison articles
+                Spec-verified sizing &amp; comparison articles
               </span>
             </div>
 
@@ -706,7 +728,7 @@ export default async function HomePage() {
                         Explore guides
                       </span>
                       <span className="w-7 h-7 rounded-full bg-[#FDF3D7] group-hover:bg-[#F4C452] text-[#102C34] font-bold text-xs flex items-center justify-center flex-shrink-0 transition-colors">
-                        →
+                        &rarr;
                       </span>
                     </div>
                   </div>
@@ -744,7 +766,7 @@ export default async function HomePage() {
                 href="/about"
                 className="underline underline-offset-2 text-white hover:text-[#F4C452]"
               >
-                Editorial & affiliate disclosure
+                Editorial &amp; affiliate disclosure
               </Link>
             </p>
             <p className="text-sm font-extrabold text-[#F4C452] pt-1">
