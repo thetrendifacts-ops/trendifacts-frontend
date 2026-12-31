@@ -9,7 +9,7 @@ import QuickPick from '@/components/QuickPick';
 import RuntimeCalculator from '@/components/RuntimeCalculator';
 import parse, { domToReact } from 'html-react-parser';
 
-// Helper that strips CKEditor's auto-links, spans, and   entities inside shortcodes
+// Helper that strips CKEditor's auto-links, spans, and &nbsp; entities inside shortcodes
 const getNodeText = (node: any): string => {
   if (!node) return '';
   if (node.type === 'text') return node.data || '';
@@ -19,11 +19,15 @@ const getNodeText = (node: any): string => {
   return '';
 };
 
-// Helper to resolve both legacy WordPress image objects and new flat Cloudinary URLs
+// Helper to resolve both legacy WordPress image objects and flat Cloudinary URLs
 const getFeaturedImageUrl = (featuredImage: any): string | null => {
   if (!featuredImage) return null;
-  if (typeof featuredImage === 'string') return featuredImage;
-  return featuredImage?.node?.sourceUrl || null;
+  if (typeof featuredImage === 'string') {
+    const trimmed = featuredImage.trim();
+    return trimmed || null;
+  }
+  const sourceUrl = featuredImage?.node?.sourceUrl;
+  return typeof sourceUrl === 'string' && sourceUrl.trim() ? sourceUrl.trim() : null;
 };
 
 // Helper to safely extract primary category if returned by API
@@ -74,7 +78,9 @@ export async function generateMetadata({ params }: { params: any }) {
   const pageDescription =
     post.metaDescription ||
     'RV battery sizing, solar and alternator charging math, and portable power station runtime charts.';
-  const heroImageUrl = getFeaturedImageUrl(post.featuredImage);
+  const heroImageUrl = getFeaturedImageUrl(
+    post.featuredImage || post.coverImage || post.imageUrl
+  );
 
   return {
     title: pageTitle,
@@ -86,7 +92,7 @@ export async function generateMetadata({ params }: { params: any }) {
       title: post.seoTitle || post.title,
       description: pageDescription,
       url: canonicalUrl,
-      siteName: 'Trendifacts',
+      siteName: 'Trendifacts – RV Power & Solar',
       type: 'article',
       publishedTime: post.date,
       modifiedTime: post.modified || post.date,
@@ -103,14 +109,16 @@ export async function generateMetadata({ params }: { params: any }) {
 
 // Reusable Card for the "Read Next" section
 const RelatedPostCard = ({ post }: { post: any }) => {
-  const imageUrl = getFeaturedImageUrl(post.featuredImage);
+  const imageUrl = getFeaturedImageUrl(
+    post.featuredImage || post.coverImage || post.imageUrl
+  );
 
   return (
     <Link
       href={`/${post.slug}`}
-      className="group flex flex-col bg-white rounded-2xl p-4 shadow-sm hover:shadow-lg border border-slate-100 transition-all h-full"
+      className="group flex flex-col bg-white rounded-2xl p-4 shadow-sm hover:shadow-lg border border-[#102C34]/10 hover:border-[#19825B] transition-all h-full"
     >
-      <div className="w-full aspect-video rounded-xl overflow-hidden bg-slate-100 mb-4 relative">
+      <div className="w-full aspect-video rounded-xl overflow-hidden bg-[#102C34]/5 mb-4 relative">
         {imageUrl ? (
           <img
             src={imageUrl}
@@ -119,15 +127,20 @@ const RelatedPostCard = ({ post }: { post: any }) => {
             alt={post.title}
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-slate-300">No Image</div>
+          <div className="absolute inset-0 flex items-center justify-center text-[#102C34]/40 text-sm font-semibold">
+            No Image
+          </div>
         )}
         {post.reviewDetails?.reviewScore && (
-          <div className="absolute top-2 left-2 bg-slate-900 text-emerald-400 font-black text-xs px-2 py-1 rounded shadow-lg z-20">
+          <div className="absolute top-2 left-2 bg-[#102C34] text-[#F4C452] font-black text-xs px-2 py-1 rounded shadow-lg z-20">
             {post.reviewDetails.reviewScore} Score
           </div>
         )}
       </div>
-      <h3 className="text-lg font-bold text-slate-900 mb-2 leading-snug group-hover:text-emerald-600 transition-colors line-clamp-2">
+      <h3
+        className="text-lg font-bold text-[#102C34] mb-2 leading-snug group-hover:text-[#19825B] transition-colors line-clamp-2"
+        style={{ fontFamily: 'var(--font-heading), Montserrat, sans-serif' }}
+      >
         {post.title}
       </h3>
     </Link>
@@ -164,7 +177,9 @@ export default async function SinglePost({ params }: { params: any }) {
     year: 'numeric',
   });
 
-  const heroImageUrl = getFeaturedImageUrl(post.featuredImage);
+  const heroImageUrl = getFeaturedImageUrl(
+    post.featuredImage || post.coverImage || post.imageUrl
+  );
   const primaryCategory = getPrimaryCategory(post);
   const authorName =
     post.author?.node?.name && post.author.node.name.toLowerCase() !== 'admin'
@@ -210,7 +225,7 @@ export default async function SinglePost({ params }: { params: any }) {
       : null;
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-20">
+    <div className="min-h-screen bg-[#F4F1E9] pb-20">
       {/* JSON-LD Schema Injection */}
       <script
         type="application/ld+json"
@@ -223,62 +238,83 @@ export default async function SinglePost({ params }: { params: any }) {
         />
       )}
 
-      {/* 1. DARK HERO HEADER */}
-      <header className="bg-slate-900 pt-14 pb-36 md:pt-16 md:pb-40 px-4 border-b-4 border-slate-800">
-        <div className="max-w-4xl mx-auto text-center">
-          {primaryCategory && (
-            <Link
-              href={`/category/${primaryCategory.slug}`}
-              className="inline-block text-emerald-400 hover:text-emerald-300 font-bold tracking-widest uppercase text-xs mb-4 transition-colors"
-            >
-              {primaryCategory.name}
+      {/* 1. HERO HEADER WITH FEATURED IMAGE BACKGROUND */}
+      <header className="relative bg-[#102C34] overflow-hidden border-t-4 border-[#19825B] min-h-[340px] sm:min-h-[400px] md:min-h-[440px] flex items-center pt-16 pb-28 sm:pt-20 sm:pb-32 md:pt-24 md:pb-36 px-4">
+        {heroImageUrl && (
+          <img
+            src={heroImageUrl}
+            referrerPolicy="no-referrer"
+            fetchPriority="high"
+            alt={post.title}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
+
+        {/* Readability Scrim (falls back to deep navy gradient when a post has no image) */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: heroImageUrl
+              ? 'linear-gradient(180deg, rgba(16,44,52,0.38) 0%, rgba(16,44,52,0.62) 55%, rgba(16,44,52,0.90) 100%)'
+              : 'linear-gradient(135deg, #173E49 0%, #102C34 55%, #0A1E24 100%)',
+          }}
+        />
+
+        <div className="relative z-10 max-w-4xl mx-auto text-center">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-[#F4F1E9]/85 mb-4">
+            <Link href="/" className="hover:text-[#F4C452] transition-colors">
+              Home
             </Link>
-          )}
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white leading-tight mb-6">
+            {primaryCategory && (
+              <>
+                <span aria-hidden="true">/</span>
+                <Link
+                  href={`/category/${primaryCategory.slug}`}
+                  className="inline-block bg-[#19825B] hover:bg-[#146c4b] text-white font-bold tracking-wider uppercase text-[11px] px-2.5 py-0.5 rounded-full transition-colors"
+                >
+                  {primaryCategory.name}
+                </Link>
+              </>
+            )}
+          </div>
+
+          <h1
+            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white leading-tight mb-5 drop-shadow-sm"
+            style={{ fontFamily: 'var(--font-heading), Montserrat, sans-serif' }}
+          >
             {post.title}
           </h1>
-          <div className="text-slate-300 font-medium text-sm md:text-base">
+
+          <div className="text-[#F4F1E9]/90 font-medium text-sm md:text-base drop-shadow-sm">
             by {authorName} • Updated {formattedDate}
           </div>
         </div>
       </header>
 
       {/* 2. MAIN LAYOUT CONTAINER */}
-      <div className="max-w-[1400px] mx-auto px-4 -mt-24 relative z-10">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 -mt-20 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* LEFT SIDEBAR */}
           <aside className="lg:col-span-4 order-last lg:order-first hidden lg:block">
             <div className="sticky top-32 flex flex-col gap-6">
               <TableOfContents />
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 min-h-[600px] flex items-center justify-center">
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#102C34]/10 min-h-[600px] flex items-center justify-center">
                 <AdSlot format="vertical" responsive="true" />
               </div>
             </div>
           </aside>
 
           {/* RIGHT CONTENT */}
-          <article className="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-w-0">
+          <article className="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-[#102C34]/10 overflow-hidden min-w-0">
             <div className="p-5 sm:p-6 md:p-10">
-              {/* Featured Hero Image */}
-              {heroImageUrl && (
-                <div className="w-full aspect-video rounded-xl overflow-hidden bg-slate-100 mb-8 shadow-sm">
-                  <img
-                    src={heroImageUrl}
-                    referrerPolicy="no-referrer"
-                    alt={post.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-
               {/* Honest Methodology & Affiliate Disclosure */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
+              <div className="bg-[#F4F1E9]/70 border border-[#102C34]/15 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-[#102C34]/80">
                 <div>
-                  <strong>Disclosure:</strong> Trendifacts compares RV power, solar, and backup gear using verified manufacturer specs and watt-hour sizing math. Links on this page may earn a commission at no extra cost to you.
+                  <strong className="text-[#102C34]">Disclosure:</strong> Trendifacts compares RV power, solar, and backup gear using verified manufacturer specs and watt-hour sizing math. Links on this page may earn a commission at no extra cost to you.
                 </div>
                 <Link
                   href="/about"
-                  className="inline-block bg-slate-900 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-full text-xs transition-colors whitespace-nowrap"
+                  className="inline-block bg-[#102C34] hover:bg-[#19825B] text-white font-bold px-3.5 py-1.5 rounded-full text-xs transition-colors whitespace-nowrap"
                 >
                   How We Size Gear
                 </Link>
@@ -289,11 +325,11 @@ export default async function SinglePost({ params }: { params: any }) {
                 id="article-content"
                 className="prose prose-base sm:prose-lg prose-slate max-w-none font-sans break-words
                            [&>p]:mb-6 [&>p]:leading-relaxed [&>p]:text-slate-700
-                           [&>h2]:text-2xl [&>h2]:md:text-3xl [&>h2]:font-extrabold [&>h2]:text-slate-900 [&>h2]:mt-10 [&>h2]:mb-4 [&>h2]:scroll-mt-32
-                           [&>h3]:text-xl [&>h3]:font-bold [&>h3]:text-slate-900 [&>h3]:mt-8 [&>h3]:mb-3 [&>h3]:scroll-mt-32
+                           [&>h2]:text-2xl [&>h2]:md:text-3xl [&>h2]:font-extrabold [&>h2]:text-[#102C34] [&>h2]:mt-10 [&>h2]:mb-4 [&>h2]:scroll-mt-32
+                           [&>h3]:text-xl [&>h3]:font-bold [&>h3]:text-[#102C34] [&>h3]:mt-8 [&>h3]:mb-3 [&>h3]:scroll-mt-32
                            [&>ul]:list-disc [&>ul]:pl-6 [&>ul]:mb-6 [&>ul]:space-y-2 [&>ul]:text-slate-700
                            [&>ol]:list-decimal [&>ol]:pl-6 [&>ol]:mb-6 [&>ol]:space-y-2 [&>ol]:text-slate-700
-                           [&>blockquote]:border-l-4 [&>blockquote]:border-emerald-500 [&>blockquote]:pl-4 [&>blockquote]:py-1 [&>blockquote]:my-6 [&>blockquote]:italic [&>blockquote]:text-slate-800
+                           [&>blockquote]:border-l-4 [&>blockquote]:border-[#19825B] [&>blockquote]:pl-4 [&>blockquote]:py-1 [&>blockquote]:my-6 [&>blockquote]:italic [&>blockquote]:text-[#102C34]
                            [&>img]:rounded-xl [&>img]:shadow-md [&>img]:my-8 [&>img]:w-full [&>img]:object-cover"
               >
                 {(() => {
@@ -304,8 +340,8 @@ export default async function SinglePost({ params }: { params: any }) {
                       // 1. Mobile-safe scrollable wrapper for all HTML tables
                       if (domNode.name === 'table') {
                         return (
-                          <div className="not-prose my-8 w-full overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
-                            <table className="w-full min-w-[540px] border-collapse text-left text-sm text-slate-700 [&_thead]:bg-slate-900 [&_th]:px-4 [&_th]:py-3 [&_th]:font-bold [&_th]:text-white [&_td]:border-t [&_td]:border-slate-200 [&_td]:px-4 [&_td]:py-3 [&_tbody_tr:nth-child(even)]:bg-slate-50">
+                          <div className="not-prose my-8 w-full overflow-x-auto rounded-xl border border-[#102C34]/15 shadow-sm">
+                            <table className="w-full min-w-[540px] border-collapse text-left text-sm text-slate-700 [&_thead]:bg-[#102C34] [&_th]:px-4 [&_th]:py-3 [&_th]:font-bold [&_th]:text-white [&_td]:border-t [&_td]:border-[#102C34]/10 [&_td]:px-4 [&_td]:py-3 [&_tbody_tr:nth-child(even)]:bg-[#F4F1E9]/50">
                               {domToReact(domNode.children, parseOptions)}
                             </table>
                           </div>
@@ -377,7 +413,7 @@ export default async function SinglePost({ params }: { params: any }) {
                           return (
                             <>
                               <p>{domToReact(domNode.children, parseOptions)}</p>
-                              <div className="my-10 border-y border-slate-100 flex items-center justify-center not-prose">
+                              <div className="my-10 border-y border-[#102C34]/10 flex items-center justify-center not-prose">
                                 <AdSlot format="horizontal" responsive="true" />
                               </div>
                             </>
@@ -396,14 +432,17 @@ export default async function SinglePost({ params }: { params: any }) {
 
         {/* 3. READ NEXT SECTION */}
         {relatedPosts.length > 0 && (
-          <section className="mt-20 pt-10 border-t-4 border-slate-900">
+          <section className="mt-20 pt-10 border-t-4 border-[#102C34]">
             <div className="flex items-center justify-between mb-8">
-              <h2 className="text-3xl font-black text-slate-900 tracking-tight uppercase">
+              <h2
+                className="text-3xl font-black text-[#102C34] tracking-tight uppercase"
+                style={{ fontFamily: 'var(--font-heading), Montserrat, sans-serif' }}
+              >
                 Read Next
               </h2>
               <Link
                 href="/"
-                className="text-emerald-600 font-bold text-sm tracking-widest hover:text-emerald-700 transition-colors"
+                className="text-[#19825B] font-bold text-sm tracking-widest hover:text-[#102C34] transition-colors"
               >
                 VIEW ALL →
               </Link>
